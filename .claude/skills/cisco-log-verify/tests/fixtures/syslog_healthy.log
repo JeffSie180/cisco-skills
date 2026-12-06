@@ -1,0 +1,5 @@
+! SAMPLE DATA (synthetic): link bounced once and recovered, OSPF back to FULL
+Dec  6 11:00:00.000: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/5, changed state to down
+Dec  6 11:00:03.000: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/5, changed state to up
+Dec  6 11:00:04.000: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet1/0/5, changed state to up
+Dec  6 11:00:40.000: %OSPF-5-ADJCHG: Process 1, Nbr 10.0.0.2 on GigabitEthernet0/0/1 from LOADING to FULL, Loading Done

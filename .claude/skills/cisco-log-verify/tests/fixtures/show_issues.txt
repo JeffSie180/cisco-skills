@@ -1,0 +1,30 @@
+! SAMPLE DATA (synthetic)
+GigabitEthernet1/0/3 is up, line protocol is up (connected)
+  Hardware is Gigabit Ethernet, address is 0011.2233.4455 (bia 0011.2233.4455)
+  Half-duplex, 100Mb/s, media type is 10/100/1000BaseTX
+  Input queue: 0/2000/0/0 (size/max/drops/flushes); Total output drops: 0
+     5 runts, 0 giants, 0 throttles
+     1532 input errors, 1490 CRC, 0 frame, 0 overrun, 0 ignored
+     0 output errors, 0 collisions, 1 interface resets
+     12 late collision, 0 deferred
+GigabitEthernet1/0/7 is down, line protocol is down (err-disabled)
+
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.0.2.1       YES NVRAM  up                    up
+GigabitEthernet0/0/1   10.0.0.1        YES NVRAM  down                  down
+GigabitEthernet0/0/2   unassigned      YES unset  administratively down down
+Tunnel0                172.16.0.1      YES manual up                    down
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.0.0.2          1   EXSTART/DR      00:00:35    10.0.0.2        GigabitEthernet0/0/1
+10.0.0.3          1   FULL/BDR        00:00:33    10.0.0.3        GigabitEthernet0/0/3
+
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+203.0.113.1     4        65001       0       0        1    0    0 00:05:12 Active
+203.0.113.2     4        65002     120     118       55    0    0 01:02:03       42
+
+Port      Name               Status       Vlan       Duplex  Speed Type
+Gi1/0/7                      err-disabled 10           auto   auto 10/100/1000BaseTX
+
+RADIUS: id 1, priority 1, host 192.0.2.50, auth-port 1812, acct-port 1813
+     State: current DEAD, duration 120s, previous duration 0s

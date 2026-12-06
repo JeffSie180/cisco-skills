@@ -1,0 +1,7 @@
+! SAMPLE DATA (synthetic): uplink flapped 3x, currently up
+Dec  6 12:00:00.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to down
+Dec  6 12:00:02.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to up
+Dec  6 12:00:05.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to down
+Dec  6 12:00:07.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to up
+Dec  6 12:00:10.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to down
+Dec  6 12:00:12.000: %LINK-3-UPDOWN: Interface TwentyFiveGigE1/1/1, changed state to up

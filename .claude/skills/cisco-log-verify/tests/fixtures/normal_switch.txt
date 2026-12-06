@@ -1,0 +1,21 @@
+! SAMPLE DATA (synthetic): a healthy, busy access switch
+Dec  6 13:00:00.000: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: admin] [Source: 192.0.2.99] [localport: 22]
+Dec  6 13:00:00.000: %SSH-5-SSH2_SESSION: SSH2 Session request from 192.0.2.99 (tty = 0) using crypto cipher 'aes256-gcm', Succeeded
+Dec  6 13:00:01.000: %SSH-5-SSH2_USERAUTH: User 'admin' authentication for SSH2 Session from 192.0.2.99 (tty = 0) using crypto cipher 'aes256-gcm', Succeeded
+Dec  6 13:01:00.000: %ILPOWER-5-POWER_GRANTED: Interface Gi1/0/12: Power granted
+Dec  6 13:01:00.000: %ILPOWER-7-DETECT: Interface Gi1/0/12: Power Device detected: IEEE PD
+Dec  6 13:02:00.000: %LINK-5-CHANGED: Interface GigabitEthernet1/0/40, changed state to administratively down
+Dec  6 13:03:00.000: %SPANTREE-2-ROOTGUARD_UNBLOCK: Root guard unblocking port GigabitEthernet1/0/48 on VLAN0010.
+Dec  6 13:04:00.000: %EC-5-BUNDLE: Interface Te1/1/1 joined port-channel Po1
+Dec  6 13:05:00.000: %RADIUS-6-SERVERALIVE: Group RAD: Radius server 192.0.2.50:1812,1813 is responding again (previously dead).
+Dec  6 13:06:00.000: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (192.0.2.99)
+GigabitEthernet1/0/20 is down, line protocol is down (notconnect)
+AppGigabitEthernet1/0/1 is up, line protocol is up (connected)
+
+Interface              IP-Address      OK? Method Status                Protocol
+Vlan10                 192.0.2.2       YES NVRAM  up                    up
+GigabitEthernet1/0/20  unassigned      YES unset  down                  down
+GigabitEthernet1/0/40  unassigned      YES unset  administratively down down
+
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+203.0.113.9     4        65009       0       0        1    0    0 never    Idle (Admin)
