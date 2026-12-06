@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Classify Cisco IOS / IOS XE syslog and `show` output by OSI layer and give a verdict.
+"""Classify Cisco switch / WLC syslog and `show` output by OSI layer and give a verdict.
+
+Platforms: IOS, IOS XE (incl. Catalyst 9800 WLC), NX-OS, IOS XR, AireOS WLC,
+Cisco Business 250/350 and Catalyst 1200/1300 (letter-severity syslog).
 
 Usage:
   python3 verify.py <file> [<file> ...]      # or read stdin when no file is given
@@ -19,25 +22,62 @@ from collections import Counter
 SEVERITY = {0: "emergency", 1: "alert", 2: "critical", 3: "error",
             4: "warning", 5: "notification", 6: "informational", 7: "debugging"}
 
-# %FACILITY[-SUBFACILITY]-SEVERITY-MNEMONIC
+# %FACILITY[-SUBFACILITY]-SEVERITY-MNEMONIC (IOS, IOS XE, NX-OS, IOS XR, AireOS)
 SYSLOG_RE = re.compile(r"%([A-Z][A-Za-z0-9_]*(?:-[A-Z][A-Za-z0-9_]*)*)-([0-7])-([A-Z0-9_]+)")
+# Cisco Business 250/350, Catalyst 1200/1300: %LINK-W-Down: gi1/0/1  (letter severity, mixed-case mnemonic)
+CBS_RE = re.compile(r"%([A-Z][A-Z0-9_]*)-([FACEWNID])-([A-Za-z][A-Za-z0-9_]*)")
+# shortcut: only I/W/E appear in the CBS CLI guide examples; F/A/C/N/D follow syslog order, verify if seen.
+CBS_SEV = {"F": 0, "A": 1, "C": 2, "E": 3, "W": 4, "N": 5, "I": 6, "D": 7}
+
+
+def match_tag(line):
+    """Return (facility, severity, mnemonic, start, end) of the syslog tag, or None."""
+    m = SYSLOG_RE.search(line)
+    if m:
+        return m.group(1), int(m.group(2)), m.group(3), m.start(), m.end()
+    m = CBS_RE.search(line)
+    if m:
+        return m.group(1), CBS_SEV[m.group(2)], m.group(3), m.start(), m.end()
+    return None
 
 # One rule table for syslog: (facility regex, mnemonic regex, optional text regex,
-# layer, status, cause, next commands). First match wins. status: "issue" | "ok" | "info".
+# layer, status, cause, next commands[, pair]). First match wins. status: "issue" | "ok" | "info".
+# pair names an event family (link, lineproto, ospf, eigrp, bgp, ap, pcmember): an "issue" is
+# marked recovered when the last event of the same family/device/object is "ok"; link downs feed
+# the flap detector; a link "info" event is an admin shutdown.
 # Text regexes are searched only in the message after the %TAG (hostnames/VRF names never match).
 # Mnemonics marked (community) were checked only against Cisco Community posts, not the System Message Guide.
 SYSLOG_RULES = [
     # L1
-    (r"LINK", r"UPDOWN", r"changed state to up", "L1", "ok", "Link 已恢復 up", []),
-    (r"LINK", r"UPDOWN", r"changed state to administratively down", "L1", "info", "介面被 shutdown（確認是否刻意）", []),
+    # IOS / IOS XE / IOS XR (%PKT_INFRA-LINK-3-UPDOWN)
+    (r"LINK", r"UPDOWN", r"changed state to up", "L1", "ok", "Link 已恢復 up", [], "link"),
+    (r"LINK", r"UPDOWN", r"changed state to administratively down", "L1", "info", "介面被 shutdown（確認是否刻意）", [], "link"),
     (r"LINK", r"UPDOWN", r"changed state to down", "L1", "issue",
      "實體 link down：cable、SFP、對端關機或 shutdown",
-     ["show interfaces {if}", "show interfaces transceiver detail", "show interfaces status"]),
-    (r"LINEPROTO", r"UPDOWN", r"changed state to up", "L2", "ok", "Line protocol 已恢復 up", []),
+     ["show interfaces {if}", "show interfaces transceiver detail", "show interfaces status"], "link"),
+    (r"LINEPROTO", r"UPDOWN", r"changed state to up", "L2", "ok", "Line protocol 已恢復 up", [], "lineproto"),
     (r"LINEPROTO", r"UPDOWN", r"changed state to down", "L2", "issue",
      "Line protocol down：L1 訊號或 L2 keepalive/encapsulation 問題",
-     ["show interfaces {if}", "show interfaces {if} switchport"]),
-    (r"LINK", r"CHANGED", r"administratively down", "L1", "info", "介面被 shutdown（確認是否刻意）", []),
+     ["show interfaces {if}", "show interfaces {if} switchport"], "lineproto"),
+    (r"LINK", r"CHANGED", r"administratively down", "L1", "info", "介面被 shutdown（確認是否刻意）", [], "link"),
+    # Cisco Business / Catalyst 1200/1300: %LINK-W-Down / %LINK-I-Up
+    (r"LINK", r"DOWN$", None, "L1", "issue", "實體 link down：cable、對端關機或 shutdown",
+     ["show interfaces status", "show logging"], "link"),
+    (r"LINK", r"UP$", None, "L1", "ok", "Link up", [], "link"),
+    # NX-OS (10.6(2)F System Messages Reference): ETHPORT-5-IF_UP / IF_DOWN_*; generic PORT facility
+    (r"ETHPORT|PORT", r"IF_UP", None, "L1", "ok", "介面 up", [], "link"),
+    (r"ETHPORT|PORT", r"IF_DOWN_ADMIN_DOWN", None, "L1", "info", "介面被 shutdown（確認是否刻意）", [], "link"),
+    (r"ETHPORT", r"IF_DOWN_ERROR_DISABLED|IF_DOWN_CHANNEL_ERR_DISABLED|IF_DOWN_AGGR_PORT_FLAPS", None, "L2", "issue",
+     "Port 進入 error-disabled（原因見訊息 Reason）",
+     ["show interface status err-disabled", "show logging logfile | include {if}"], "link"),
+    (r"ETHPORT", r"IF_ERRDIS_RECOVERY", None, "L2", "info", "嘗試從 error-disabled 恢復（確認之後是否 IF_UP）", []),
+    (r"ETHPORT", r"IF_DOWN_PORT_CHANNEL_MEMBERS_DOWN|IF_DOWN_SUSPENDED", None, "L2", "issue",
+     "Port-channel 沒有運作中的成員，或成員被 suspended",
+     ["show port-channel summary", "show interface {if}"], "link"),
+    (r"ETHPORT", r"IF_DOWN_INITIALIZING", None, "L1", "info", "介面初始化中（link up 過程的暫態）", []),
+    (r"ETHPORT|PORT", r"IF_DOWN", None, "L1", "issue", "實體 link down（原因見括號，如 Link failure）",
+     ["show interface {if}", "show interface {if} transceiver details", "show logging logfile | include {if}"], "link"),
+    (r"ETHPORT", r".*", None, "L1", "issue", "ETHPORT 事件", ["show interface {if}"]),
     (r"ILPOWER", r"\w*DENY", None, "L1", "issue", "PoE 拒絕供電（功率預算不足或 PD 異常）(community)",
      ["show power inline", "show power inline {if} detail"]),
     (r"ILPOWER", r".*", None, "L1", "issue", "PoE 供電異常或預算不足", ["show power inline"]),
@@ -49,24 +89,31 @@ SYSLOG_RULES = [
      ["show interfaces transceiver detail", "show inventory"]),
     (r"(ENVMON|CMAN_THERMAL|PLATFORM[_-]ENV|ENVIRONMENT)", r".*", None, "L1", "issue",
      "環境告警：溫度、風扇或電源", ["show environment all"]),
+    # NX-OS PLATFORM power / fan / temperature (10.6(2)F)
+    (r"PLATFORM", r"PS_OK", None, "L1", "ok", "電源供應器正常", []),
+    (r"PLATFORM", r"PS_|FAN|FAIL_REMOVED|MOD_TEMP", None, "L1", "issue", "環境告警：電源、風扇或溫度",
+     ["show environment", "show module"]),
     # L2
     (r"PM", r"ERR_DISABLE", None, "L2", "issue",
      "Port 進入 err-disabled（原因見 log 中的 cause）",
      ["show interfaces status err-disabled", "show errdisable recovery"]),
     (r"PM", r"ERR_RECOVER", None, "L2", "info", "嘗試從 err-disabled 自動恢復（確認之後 port 是否真的 up）",
      ["show interfaces status err-disabled"]),
-    (r"SPANTREE", r"BLOCK_BPDUGUARD", None, "L2", "issue",
+    (r"SPANTREE|STP", r"BLOCK_BPDUGUARD", None, "L2", "issue",
      "BPDU Guard 觸發：PortFast port 收到 BPDU（可能接了 switch）",
      ["show spanning-tree interface {if} detail", "show cdp neighbors {if}"]),
-    (r"SPANTREE", r"(ROOTGUARD|LOOPGUARD)_UNBLOCK|UNBLOCK_CONSIST", None, "L2", "ok",
-     "STP 阻擋解除（Root/Loop Guard 或 port consistency 恢復）", []),
-    (r"SPANTREE", r"ROOTGUARD|LOOPGUARD|RECV_PVID_ERR|BLOCK_PVID|RX_1QPVIDERR|RX_BLKPORTPVID|TX_BLKPORTPVID"
-     r"|BLOCK_PORT_TYPE|RECV_1Q_NON_TRUNK", None, "L2", "issue",
-     "STP 保護機制觸發（Root/Loop Guard、PVID 或 port type 不一致）",
+    (r"SPANTREE|STP", r"(ROOTGUARD|LOOPGUARD)_UNBLOCK|UNBLOCK_CONSIST|VPC_PEER_LINK_INCONSIST_UNBLOCK", None, "L2", "ok",
+     "STP 阻擋解除（Root/Loop Guard、port consistency 或 vPC peer-link 不一致已清除）", []),
+    (r"SPANTREE|STP", r"VPC_PEER_LINK_INCONSIST", None, "L2", "issue", "vPC peer-link 偵測到 STP 不一致，port 被阻擋",
+     ["show vpc brief", "show spanning-tree inconsistentports"]),
+    (r"SPANTREE|STP", r"ROOTGUARD|LOOPGUARD|RECV_PVID_ERR|BLOCK_PVID|RX_1QPVIDERR|RX_BLKPORTPVID|TX_BLKPORTPVID"
+     r"|BLOCK_PORT_TYPE|RECV_1Q_NON_TRUNK|DISPUTE|BLOCK_DETECTED_PVST_PEER", None, "L2", "issue",
+     "STP 保護機制觸發（Root/Loop Guard、PVID、port type 不一致或 dispute）",
      ["show spanning-tree inconsistentports", "show spanning-tree vlan <id>"]),
-    (r"SPANTREE", r"TOPOTRAP|TOPO_CHANGE", None, "L2", "issue", "STP topology change",
+    (r"STP", r"PORTSTATUS", None, "L2", "info", "STP port 狀態變化（CBS，unverified mnemonic）", []),
+    (r"SPANTREE|STP", r"TOPOTRAP|TOPO_CHANGE", None, "L2", "issue", "STP topology change",
      ["show spanning-tree detail | include ieee|occurr|from"]),
-    (r"SW_MATM", r"MACFLAP", None, "L2", "issue",
+    (r"SW_MATM|L2FM", r"MACFLAP|L2FM_MAC_MOVE|L2FM_MAC_FLAP", None, "L2", "issue",
      "MAC flapping：同一 MAC 在多個 port 間跳動，疑似 L2 loop",
      ["show mac address-table address <mac>", "show spanning-tree"]),
     (r"PORT_SECURITY", r".*", None, "L2", "issue", "Port-security 違規",
@@ -74,10 +121,21 @@ SYSLOG_RULES = [
     (r"(EC|ETC|LACP|PAGP)", r"CANNOT_BUNDLE|L3DONTBNDL|UNSUITABLE", None, "L2", "issue",
      "EtherChannel 成員無法加入 bundle（兩端參數或協定不一致）", ["show etherchannel summary", "show etherchannel detail"]),
     (r"(EC|ETC|LACP|PAGP)", r"UNBUNDLE", None, "L2", "issue", "EtherChannel 成員離開 bundle (community)",
-     ["show etherchannel summary", "show interfaces {if}"]),
-    (r"(EC|ETC|LACP|PAGP)", r"BUNDLE", None, "L2", "ok", "EtherChannel 成員加入 bundle", []),
+     ["show etherchannel summary", "show interfaces {if}"], "pcmember"),
+    (r"(EC|ETC|LACP|PAGP)", r"BUNDLE", None, "L2", "ok", "EtherChannel 成員加入 bundle", [], "pcmember"),
     (r"(EC|ETC|LACP|PAGP)", r".*", None, "L2", "issue", "EtherChannel 成員異常或設定不一致",
      ["show etherchannel summary", "show etherchannel detail"]),
+    # NX-OS port-channel members (10.6(2)F)
+    (r"ETH_PORT_CHANNEL", r"PORT_UP", None, "L2", "ok", "Port-channel 成員 up", [], "pcmember"),
+    (r"ETH_PORT_CHANNEL", r"PORT_DOWN", None, "L2", "issue", "Port-channel 成員 down",
+     ["show port-channel summary", "show interface {if}"], "pcmember"),
+    (r"ETH_PORT_CHANNEL", r"PORT_SUSPENDED|IF_DOWN_SUSPENDED", None, "L2", "issue",
+     "Port-channel 成員 suspended（兩端 mode/speed/LACP 不一致）",
+     ["show port-channel summary", "show port-channel compatibility-parameters"], "pcmember"),
+    (r"ETH_PORT_CHANNEL", r".*", None, "L2", "issue", "Port-channel 狀態變化", ["show port-channel summary"]),
+    # NX-OS vPC: mnemonics not in the readable part of the 10.6(2)F reference -> catch-all by severity
+    (r"VPC", r".*", None, "L2", "issue", "vPC 狀態異常（peer-link、keepalive 或 consistency）",
+     ["show vpc brief", "show vpc peer-keepalive", "show vpc consistency-parameters global"]),
     (r"CDP", r"NATIVE_VLAN_MISMATCH", None, "L2", "issue", "Native VLAN 兩端不一致",
      ["show interfaces trunk"]),
     (r"CDP", r"DUPLEX_MISMATCH", None, "L1", "issue", "Duplex mismatch（會造成 CRC/runts/late collision）",
@@ -88,18 +146,19 @@ SYSLOG_RULES = [
      ["show storm-control", "show spanning-tree"]),
     (r"DTP", r".*", None, "L2", "issue", "DTP 協商問題", ["show interfaces {if} switchport"]),
     # L3
-    (r"OSPF(?:v3|V3)?", r"ADJCHG", r"to FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", []),
-    (r"OSPF(?:v3|V3)?", r"ADJCHG", None, "L3", "issue", "OSPF adjacency 中斷或未完成",
-     ["show ip ospf neighbor", "show ip ospf interface {if}"]),
+    # IOS/XE/XR: ADJCHG "from X to FULL"; NX-OS (community): ADJCHANGE "... went FULL|DOWN"
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", r"to FULL|went FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", [], "ospf"),
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", None, "L3", "issue", "OSPF adjacency 中斷或未完成",
+     ["show ip ospf neighbor", "show ip ospf interface {if}"], "ospf"),
     (r"OSPF(?:v3|V3)?", r"ERRRCV|BADAUTH|NOVALIDKEY", None, "L3", "issue",
      "OSPF 參數/認證不一致", ["show ip ospf interface {if}"]),
-    (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", []),
+    (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", [], "eigrp"),
     (r"DUAL", r"NBRCHANGE", None, "L3", "issue", "EIGRP neighbor down",
-     ["show ip eigrp neighbors", "show ip eigrp interfaces"]),
-    (r"BGP(?:_SESSION)?", r"ADJCHANGE", r"neighbor \S+(?: vpn vrf \S+)? Up\b", "L3", "ok", "BGP session Up", []),
+     ["show ip eigrp neighbors", "show ip eigrp interfaces"], "eigrp"),
+    (r"BGP(?:_SESSION)?", r"ADJCHANGE", r"neighbor \S+(?: vpn vrf \S+)? Up\b", "L3", "ok", "BGP session Up", [], "bgp"),
     (r"BGP(?:_SESSION)?", r"ADJCHANGE|NOTIFICATION", None, "L3", "issue",
      "BGP session down 或收到 NOTIFICATION",
-     ["show ip bgp summary", "show ip bgp neighbors <ip> | include Last reset"]),
+     ["show ip bgp summary", "show ip bgp neighbors <ip> | include Last reset"], "bgp"),
     (r"IP", r"DUPADDR", None, "L3", "issue", "重複 IP 位址",
      ["show ip arp <ip>", "show mac address-table address <mac>"]),
     (r"(HSRP|HSRP_ENGINE|VRRP)", r"STATE", r"Active|Master", "L3", "issue",
@@ -113,6 +172,21 @@ SYSLOG_RULES = [
     (r"SEC", r"IPACCESSLOG", None, "L4", "info", "ACL log 訊息（非 permit/deny，如 rate-limit 摘要）", []),
     (r"(IPNAT|NAT)", r".*", None, "L4", "issue", "NAT 轉譯異常或 pool 耗盡",
      ["show ip nat statistics", "show ip nat translations"]),
+    # Wireless: Catalyst 9800 AP join/disjoin (Cisco Live / community examples), AireOS CAPWAP (Doc 119286)
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"\bJoined", "L4", "ok", "AP 已 join WLC", [], "ap"),
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", None, "L4", "issue",
+     "AP 與 WLC 的 CAPWAP/DTLS session 中斷（原因見訊息尾端：DTLS close、heartbeat、AP auth failure…）",
+     ["show wireless stats ap history", "show wireless stats ap join summary",
+      "show logging profile wireless filter mac <ap-mac>"], "ap"),
+    (r"CAPWAP|LWAPP", r"DTLS_CLOSED_ERR", None, "L4", "issue",
+     "AP DTLS 連線關閉（原因見訊息尾端，如 Regulatory Domain Mismatch、憑證/時間錯誤）",
+     ["show msglog", "debug capwap events enable", "show time"]),
+    (r"CAPWAP|LWAPP", r"EVENTLOG|DHCP_OPTION_43|SENDJOIN", None, "L4", "info", "AP CAPWAP discovery/join 過程訊息", []),
+    (r"CAPWAP|LWAPP|APMGR_TRACE_MESSAGE|CAPWAPAC_SMGR_TRACE_MESSAGE", r".*", None, "L4", "issue",
+     "AP / CAPWAP 異常", ["show ap summary", "show msglog"]),
+    (r"DOT1X|SESSION_MGR|MAB", r"FAIL", None, "L7", "info",
+     "單一 client 認證/授權失敗（大量出現才判為異常，見 client-auth 統計）",
+     ["show access-session", "show logging profile wireless filter mac <client-mac>"]),
     # L5-L7
     (r"SEC_LOGIN", r"LOGIN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show login failures", "show users"]),
@@ -120,7 +194,10 @@ SYSLOG_RULES = [
     (r"(RADIUS|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
     (r"(RADIUS|TACACS|AAA)", r".*", None, "L7", "issue", "AAA server 不可達或認證失敗",
      ["show aaa servers"]),
-    (r"SSH", r".*", None, "L7", "issue", "SSH 錯誤", ["show ip ssh", "show line vty 0 4"]),
+    (r"SSHD?", r".*", None, "L7", "issue", "SSH 錯誤", ["show ip ssh", "show line vty 0 4"]),
+    # IOS XR %SECURITY-LOGIN-6-AUTHEN_SUCCESS (Cisco 8000 logging reference); failure mnemonic unverified
+    (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
+    (r"LOGIN", r"AUTHEN_FAIL", None, "L7", "issue", "登入失敗（unverified mnemonic）", ["show users"]),
     (r"(?:IP_)?NTP", r"\w*(SYNC_LOSS|UNREACH|UNSYNC)", None, "L7", "issue", "NTP 失去同步或 peer 不可達 (community)",
      ["show ntp associations", "show ntp status"]),
     (r"(?:IP_)?NTP", r".*", None, "L7", "issue", "NTP 同步問題", ["show ntp associations", "show ntp status"]),
@@ -135,12 +212,25 @@ SYSLOG_RULES = [
     (r"SYS", r"CPUHOG", None, "SYS", "issue", "Process 長時間佔用 CPU", ["show processes cpu sorted"]),
     (r"SYS", r"RESTART|RELOAD", None, "SYS", "issue", "設備重新啟動",
      ["show version | include reason|uptime"]),
+    # NX-OS supervisor (10.6(2)F)
+    (r"SYSMGR", r"HASWITCHOVER", None, "SYS", "issue", "Supervisor 切換", ["show system redundancy status", "show module"]),
+    (r"SYSMGR", r".*", None, "SYS", "issue", "System manager 告警", ["show system redundancy status", "show cores"]),
 ]
-# Facility is matched whole; mnemonic as a prefix (MACFLAP matches MACFLAP_NOTIF).
-# Catch-all rules (mnemonic ".*") only flag sev 0-4; sev >= 5 there is routine (session up, PoE granted...).
-SYSLOG_RULES = [(re.compile(r"^(?:%s)$" % f), re.compile(r"^(?:%s)" % m),
-                 re.compile(t, re.I) if t else None, lay, st, cause, cmds, m == r".*")
-                for f, m, t, lay, st, cause, cmds in SYSLOG_RULES]
+# Facility is matched whole; mnemonic as a case-insensitive prefix (MACFLAP matches MACFLAP_NOTIF,
+# DOWN$ matches CBS "Down"). Catch-all rules (mnemonic ".*") only flag sev 0-4; sev >= 5 is routine.
+SYSLOG_RULES = [(re.compile(r"^(?:%s)$" % r[0]), re.compile(r"^(?:%s)" % r[1], re.I),
+                 re.compile(r[2], re.I) if r[2] else None, r[3], r[4], r[5], r[6], r[1] == r".*",
+                 r[7] if len(r) > 7 else None)
+                for r in SYSLOG_RULES]
+
+# Lines without a %TAG (AireOS debug / msglog text, Doc 119286): (regex, layer, cause, next commands)
+TEXT_RULES = [(re.compile(rx), lay, cause, cmds) for rx, lay, cause, cmds in [
+    (r"Regulatory Domain Mismatch", "L1", "AP regulatory domain 與 WLC country 不符，AP 無法 join", ["show ap summary"]),
+    (r"AP Authorization failure", "L7", "AP 不在 authorization list（AP auth-list / AAA AP policy）", ["show auth-list"]),
+    (r"Did not receive the Join response", "L4", "AP 送出 Join Request 未收到回應：檢查 UDP 5246/5247 與路徑",
+     ["show ap summary", "debug capwap events enable"]),
+    (r"Bad certificate", "L7", "DTLS 憑證驗證失敗：檢查 WLC 時間與 AP/WLC 憑證效期", ["show time"]),
+]]
 
 IF_NAME = re.compile(
     r"\b((?:App)?(?:TenGigabit|TwentyFiveGig|FortyGigabit|HundredGig|FiveGigabit|TwoGigabit|Gigabit|Fast)?Ethernet"
@@ -148,9 +238,15 @@ IF_NAME = re.compile(
     r"|(?:TwentyFiveGigE|FortyGigE|HundredGigE|FourHundredGigE)\d+(?:/\d+)*(?:\.\d+)?"
     r"|(?:Twe|Te|Tw|Fo|Hu|Gi|Fa|Ap|Po|Vl|Tu|Lo)\d+(?:/\d+)*(?:\.\d+)?"
     r"|Port-channel\d+(?:\.\d+)?|Vlan\d+|Tunnel\d+|Loopback\d+|Serial\d+(?:/\d+)*(?::\d+)?"
-    r"|(?:Dialer|Cellular|BDI|Virtual-Access|Multilink)\d+(?:/\d+)*(?:\.\d+)?)\b")
+    r"|(?:Dialer|Cellular|BDI|Virtual-Access|Multilink)\d+(?:/\d+)*(?:\.\d+)?"
+    # NX-OS, IOS XR, Cisco Business / Catalyst 1200/1300 forms
+    r"|(?:Eth|port-channel|loopback|nve|mgmt|Bundle-Ether|TenGigE|MgmtEth|tunnel-te)\d+(?:/[\w]+)*(?:\.\d+)?"
+    r"|(?:gi|te|fa|tw|Po)\d+(?:/\d+)*)\b")
+PORT_CHANNEL = re.compile(r"^(?:Port-channel|port-channel|Po|Bundle-Ether)\d", re.I)
+MAC = re.compile(r"\b([0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}|[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})\b")
 
 FLAP_THRESHOLD = 3  # >= N down events on one interface in the input = flapping
+CLIENT_FAIL_THRESHOLD = 10  # >= N client 802.1X/MAB failures on one device = systemic, not one bad client
 
 
 def _iface(text):
@@ -158,50 +254,82 @@ def _iface(text):
     return m.group(1) if m else ""
 
 
-def finding(layer, status, source, cause, cmds, evidence, severity=None, iface="", host="", obj=""):
-    return {"layer": layer, "status": status, "source": source, "severity": severity,
+def finding(layer, status, source, cause, cmds, evidence, severity=None, iface="", host="", obj="", pair=None):
+    return {"layer": layer, "status": status, "source": source, "severity": severity, "pair": pair,
             "interface": iface, "host": host, "object": obj or iface, "cause": cause,
             "next": [c.replace("{if}", iface or "<if>") for c in cmds], "evidence": evidence.strip()}
 
 
-# Tokens in the prefix before %TAG that are time/sequence noise, not a device name.
-_PREFIX_NOISE = re.compile(r"^(?:<\d+>)?[*.]?(?:\d+(?::\d+)+(?:\.\d+)?:?|\d+:?|[A-Z][a-z]{2}|[A-Z]{3,4}:?)$")
+# Tokens in the prefix before %TAG that are time/sequence/process noise, not a device name.
+_PREFIX_NOISE = re.compile(r"^(?:<\d+>)?[*.]?(?:\d+(?::\d+)+(?:\.\d+)?:?|\d+:?|[A-Z][a-z]{2}|[A-Z]{3,4}:?"
+                           r"|:|\d{1,2}-[A-Z][a-z]{2}-\d{4}"          # CBS date 01-Jan-2010
+                           r"|\S+\[\d+\]:?"                            # IOS XR process[pid]:
+                           r"|\w*Task\d*:"                              # AireOS *spamApTask7:
+                           r"|\{[^}]*\}\{\d+\}:)$")                     # 9800 {wncd_x_R0-0}{1}:
+_XR_NODE = re.compile(r"(?:^|(?<=\s))[A-Z]{2,3}/\d+/[^\s:]+:")       # RP/0/RP0/CPU0: (a card, not a device)
 NEIGHBOR = re.compile(r"\b(?:Nbr|[Nn]eighbor)\s+([0-9A-Fa-f.:]+[0-9A-Fa-f])")
 
 
 def _host(prefix):
     # shortcut: an all-caps 3-4 letter hostname is taken as a time zone and ignored; fine for typical names.
-    return " ".join(t for t in prefix.split() if not _PREFIX_NOISE.match(t))
+    return " ".join(t for t in _XR_NODE.sub(" ", prefix).split() if not _PREFIX_NOISE.match(t))
+
+
+def _object(pair, msg, iface):
+    """What a paired event is about: neighbor IP, AP MAC, port-channel member, or the interface."""
+    if pair in ("ospf", "eigrp", "bgp"):
+        nm = NEIGHBOR.search(msg)
+        return nm.group(1) if nm else iface
+    if pair == "ap":
+        mm = MAC.search(msg)
+        return mm.group(1).lower() if mm else ""
+    if pair == "pcmember":
+        members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
+        return members[0] if members else iface
+    return iface
 
 
 def parse_syslog(line):
-    m = SYSLOG_RE.search(line)
-    if not m:
-        return None
-    fac, sev, mnem = m.group(1), int(m.group(2)), m.group(3)
-    tag = "%%%s-%d-%s" % (fac, sev, mnem)
-    msg = line[m.end():]
+    t = match_tag(line)
+    if not t:
+        return parse_text(line)
+    fac, sev, mnem, start, end = t
+    tag = line[start:end].rstrip(": ")  # original text, so CBS letter tags (%LINK-W-Down) stay greppable
+    msg = line[end:]
     iface = _iface(msg)
-    nm = NEIGHBOR.search(msg)
-    host, obj = _host(line[:m.start()]), (nm.group(1) if nm else iface)
+    host = _host(line[:start])
     parts = fac.split("-")
-    for frx, mrx, trx, layer, status, cause, cmds, catchall in SYSLOG_RULES:
-        # Facility may carry a sub-facility (PLATFORM-ENV, IP-IP_NTP); match the whole, first or last part.
+    for frx, mrx, trx, layer, status, cause, cmds, catchall, pair in SYSLOG_RULES:
+        # Facility may carry a sub-facility (PLATFORM-ENV, PKT_INFRA-LINK); match the whole, first or last part.
         if (frx.match(fac) or frx.match(parts[0]) or frx.match(parts[-1])) and mrx.match(mnem) \
                 and (trx is None or trx.search(msg)):
             if catchall and sev >= 5:
                 status, cause, cmds = "info", "%s 相關訊息（severity %d，通常為例行事件）" % (fac, sev), []
-            return finding(layer, status, tag, cause, cmds, line, sev, iface, host, obj)
+            return finding(layer, status, tag, cause, cmds, line, sev, iface, host, _object(pair, msg, iface), pair)
     status = "issue" if sev <= 4 else "info"
-    return finding("UNKNOWN", status, tag, "未收錄的訊息：依 System Message Guide 查 %s" % tag,
-                   [], line, sev, iface, host, obj)
+    return finding("UNKNOWN", status, tag, "未收錄的訊息：依該平台的 System Message Guide 查 %s" % tag,
+                   [], line, sev, iface, host)
+
+
+def parse_text(line):
+    for rx, layer, cause, cmds in TEXT_RULES:
+        if rx.search(line):
+            mm = MAC.search(line)
+            return finding(layer, "issue", "text-match", cause, cmds, line, obj=mm.group(1).lower() if mm else "")
+    return None
 
 
 # --- `show` output checks -------------------------------------------------------------
 
 SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down)(?: \(([^)]+)\))?, line protocol is (up|down)(?: \(([^)]+)\))?")
+# NX-OS: "Ethernet1/14 is down (errDisabled)" / "Ethernet1/1 is up" (no ", line protocol is")
+NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \(([^)]+)\))?\s*$")
+NX_INFO_REASONS = ("link not connected", "administratively down", "sfp not inserted", "xcvr not inserted")
 COUNTER_RES = [
     (re.compile(r"(\d+) input errors, (\d+) CRC"), ("input errors", "CRC")),
+    # shortcut: NX-OS counter layout from typical `show interface` output, not from a fetched doc page
+    (re.compile(r"(\d+) runts\s+(\d+) giants\s+(\d+) CRC\b"), ("runts", "giants", "CRC")),
+    (re.compile(r"(\d+) input error\b"), ("input errors",)),
     (re.compile(r"(\d+) runts, (\d+) giants"), ("runts", "giants")),
     (re.compile(r"(\d+) late collision"), ("late collision",)),
     (re.compile(r"Total output drops: (\d+)"), ("output drops",)),
@@ -210,12 +338,23 @@ IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(YES|NO)\s+(\S+)\s+(up|down|administrat
 # Address column is the neighbor IP (IPv4 OSPF) or the Interface ID (show ipv6 ospf neighbor).
 OSPF_NBR = re.compile(r"^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+([A-Z0-9]+)/\s*(\S*)\s+\S+\s+(\d+\.\d+\.\d+\.\d+|\d+)\s+(\S+)")
 BGP_ADDR = r"\*?(\d+\.\d+\.\d+\.\d+|[0-9a-fA-F:]+:[0-9a-fA-F:]*)"
-# V AS(asplain or asdot) MsgRcvd MsgSent TblVer InQ OutQ Up/Down State/PfxRcd
-BGP_COLS = r"\s+4\s+[\d.]+(?:\s+\d+){5}\s+\S+\s+(\S+(?: \([^)]*\))?)\s*$"
+# V (IOS/NX-OS) or Spk (IOS XR), AS(asplain or asdot), MsgRcvd MsgSent TblVer InQ OutQ Up/Down State/PfxRcd
+BGP_COLS = r"\s+\d+\s+[\d.]+(?:\s+\d+){5}\s+\S+\s+(\S+(?: \([^)]*\))?)\s*$"
 BGP_SUM = re.compile(r"^" + BGP_ADDR + BGP_COLS)
 BGP_ADDR_ONLY = re.compile(r"^" + BGP_ADDR + r"$")  # long IPv6 neighbor: counters wrap to the next line
-BGP_WRAPPED = re.compile(r"^" + BGP_COLS.lstrip("\\s+"))
-STATUS_ROW = re.compile(r"^(\S+)\s.*?\b(connected|notconnect|err-disabled|disabled|monitoring)\b\s+(\S+)\s+(\S+)\s+(\S+)")
+BGP_WRAPPED = re.compile(r"^" + BGP_COLS[len(r"\s+"):])  # same columns, minus the address
+STATUS_ROW = re.compile(r"^(\S+)\s.*?\b(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
+                        r"|sfpAbsent|xcvrAbsen\w*)\s+(\S+)\s+(\S+)\s+(\S+)")
+# shortcut: NX-OS / IOS XR brief layouts are from typical output, not from a fetched doc page.
+NX_IF_BRIEF = re.compile(r"^((?:Eth|Po)\S+)\s+\S+\s+eth\s+\S+\s+(up|down)\s+(.+?)(?:\s{2,}|$)")
+NX_IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+protocol-(up|down)/link-(up|down)/admin-(up|down)")
+XR_IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(Up|Down|Shutdown)\s+(Up|Down)\s+(\S+)\s*$")
+# NX-OS `show vpc brief` (Doc 217989)
+VPC_KV = re.compile(r"^(Peer status|vPC keep-alive status|Configuration consistency status|Per-vlan consistency status"
+                    r"|Type-2 consistency status)\s*:\s*(.+?)\s*$")
+VPC_OK = ("peer adjacency formed ok", "peer is alive", "success", "not-applicable")
+VPC_ROW = re.compile(r"^(\d+)\s+(Po\d+)\s+(up|down\*?)\s+(success|failed|not-applicable)\s+(.*?)\s*$")
+VPC_PEERLINK = re.compile(r"^(\d+)\s+(Po\d+)\s+(up|down)\s+(\S+)\s*$")
 DOM_ROW = re.compile(r"^(\S+)(?:\s+-?\d+(?:\.\d+)?){4,}.*?(?:^|\s)(\+\+|--|\+|-)(?:\s|$)")
 DUPLEX_HALF = re.compile(r"Half-duplex", re.I)
 
@@ -227,7 +366,7 @@ def parse_show(lines):
     for raw in lines:
         line = raw.rstrip()
         s = line.strip()
-        if not s or SYSLOG_RE.search(line):
+        if not s or match_tag(line):
             continue
         m = SHOW_IF_HDR.match(s)
         if m:
@@ -255,6 +394,26 @@ def parse_show(lines):
             else:
                 out.append(finding("L1", "ok", "show interfaces", "介面 up/up", [], s, iface=current_if))
             continue
+        m = NX_IF_HDR.match(s)
+        if m and IF_NAME.match(s):
+            current_if, st, reason = m.groups()
+            r = (reason or "").lower()
+            if st == "up":
+                out.append(finding("L1", "ok", "show interface", "介面 up", [], s, iface=current_if))
+            elif "errdisabled" in r or "error disabled" in r:
+                out.append(finding("L2", "issue", "show interface", "介面 error-disabled（%s）" % reason,
+                                   ["show interface status err-disabled", "show logging logfile | include {if}"],
+                                   s, iface=current_if))
+            elif PORT_CHANNEL.match(current_if) and "no operational members" in r:
+                out.append(finding("L2", "issue", "show interface", "Port-channel 沒有運作中的成員",
+                                   ["show port-channel summary"], s, iface=current_if))
+            elif any(x in r for x in NX_INFO_REASONS):
+                out.append(finding("L1", "info", "show interface", "down（%s）" % reason, [], s, iface=current_if))
+            else:
+                out.append(finding("L1", "issue", "show interface", "介面 down（%s）" % (reason or "unknown"),
+                                   ["show interface {if} transceiver details", "show logging logfile | include {if}"],
+                                   s, iface=current_if))
+            continue
         if re.match(r"^\S+ is \S", s) and IF_NAME.match(s):
             current_if = ""  # unrecognized header (e.g. "is deleted"): stop attributing counters
         for rx, names in COUNTER_RES:
@@ -270,6 +429,70 @@ def parse_show(lines):
         if DUPLEX_HALF.search(s) and current_if:
             out.append(finding("L1", "issue", "show interfaces", "Half-duplex：確認是否 duplex mismatch",
                                ["show interfaces {if} | include duplex"], s, iface=current_if))
+        m = NX_IF_BRIEF.match(s)
+        if m and IF_NAME.match(m.group(1)):
+            ifn, st, reason = m.groups()
+            r = reason.lower()
+            if st == "up":
+                out.append(finding("L1", "ok", "show interface brief", "up", [], s, iface=ifn))
+            elif "errdisabled" in r or "err-disabled" in r:
+                out.append(finding("L2", "issue", "show interface brief", "error-disabled（%s）" % reason,
+                                   ["show interface status err-disabled"], s, iface=ifn))
+            elif any(x in r for x in NX_INFO_REASONS):
+                out.append(finding("L1", "info", "show interface brief", "down（%s）" % reason, [], s, iface=ifn))
+            else:
+                lay = "L2" if PORT_CHANNEL.match(ifn) else "L1"
+                out.append(finding(lay, "issue", "show interface brief", "down（%s）" % reason,
+                                   ["show interface {if}"], s, iface=ifn))
+            continue
+        m = NX_IP_BRIEF.match(s)
+        if m and IF_NAME.match(m.group(1)):
+            ifn, ip, proto, link, admin = m.groups()
+            if admin == "down":
+                out.append(finding("L3", "info", "show ip interface brief", "admin down", [], s, iface=ifn))
+            elif proto == "down":
+                lay = "L1" if link == "down" else "L2"
+                out.append(finding(lay, "issue", "show ip interface brief", "protocol-down/link-%s" % link,
+                                   ["show interface {if}"], s, iface=ifn))
+            else:
+                out.append(finding("L3", "ok", "show ip interface brief", "up", [], s, iface=ifn))
+            continue
+        m = XR_IP_BRIEF.match(s)
+        if m and IF_NAME.match(m.group(1)):
+            ifn, ip, st, proto, _ = m.groups()
+            if st == "Shutdown":
+                out.append(finding("L3", "info", "show ipv4 interface brief", "Shutdown", [], s, iface=ifn))
+            elif st == "Down" and ip == "unassigned":
+                out.append(finding("L1", "info", "show ipv4 interface brief", "Down 且無 IP（多半未使用）", [], s, iface=ifn))
+            elif st == "Down" or proto == "Down":
+                lay = "L1" if st == "Down" else "L2"
+                out.append(finding(lay, "issue", "show ipv4 interface brief", "%s/%s" % (st, proto),
+                                   ["show interfaces {if}"], s, iface=ifn))
+            else:
+                out.append(finding("L3", "ok", "show ipv4 interface brief", "Up/Up", [], s, iface=ifn))
+            continue
+        m = VPC_KV.match(s)
+        if m:
+            key, val = m.groups()
+            ok = any(val.lower().startswith(x) for x in VPC_OK)
+            out.append(finding("L2", "ok" if ok else "issue", "show vpc brief", "%s: %s" % (key, val),
+                               [] if ok else ["show vpc consistency-parameters global", "show vpc peer-keepalive"], s))
+            continue
+        m = VPC_ROW.match(s)
+        if m:
+            vid, po, st, cons, reason = m.groups()
+            bad = cons == "failed" or st.startswith("down")
+            out.append(finding("L2", "issue" if bad else "ok", "show vpc brief",
+                               "vPC %s %s %s %s" % (vid, st, cons, reason) if bad else "vPC %s up" % vid,
+                               ["show vpc consistency-parameters interface port-channel %s" % po[2:]] if bad else [],
+                               s, iface=po))
+            continue
+        m = VPC_PEERLINK.match(s)
+        if m:
+            _, po, st, _ = m.groups()
+            out.append(finding("L2", "ok" if st == "up" else "issue", "show vpc brief", "vPC peer-link %s" % st,
+                               [] if st == "up" else ["show port-channel summary", "show interface {if}"], s, iface=po))
+            continue
         m = IP_BRIEF.match(s)
         if m:
             ifn, ip, _, _, st, proto = m.groups()
@@ -317,13 +540,13 @@ def parse_show(lines):
         m = STATUS_ROW.match(s)
         if m and IF_NAME.match(m.group(1)):
             ifn, st, _, duplex, _ = m.groups()
-            if st == "err-disabled":
+            if st in ("err-disabled", "errDisabled"):
                 out.append(finding("L2", "issue", "show interfaces status", "Port err-disabled",
                                    ["show interfaces status err-disabled", "show errdisable recovery"], s, iface=ifn))
             elif "half" in duplex:
                 out.append(finding("L1", "issue", "show interfaces status", "Duplex %s：確認是否 duplex mismatch" % duplex,
                                    ["show interfaces {if} | include duplex"], s, iface=ifn))
-            elif st == "connected":
+            elif st == "connected":  # NX-OS "notconnec", "sfpAbsent" fall through to info
                 out.append(finding("L1", "ok", "show interfaces status", "connected", [], s, iface=ifn))
             else:
                 out.append(finding("L1", "info", "show interfaces status", st, [], s, iface=ifn))
@@ -346,8 +569,7 @@ def parse_show(lines):
 
 def flap_findings(findings):
     downs = Counter((f["host"], f["interface"]) for f in findings
-                    if f["source"].startswith("%LINK-") and "UPDOWN" in f["source"]
-                    and f["status"] in ("issue", "recovered") and f["interface"])
+                    if f["pair"] == "link" and f["status"] in ("issue", "recovered") and f["interface"])
     return [finding("L1", "issue", "flap-detector",
                     "介面 flapping：輸入中 down %d 次（cable/SFP/對端；可能觸發 link-flap err-disable）" % n,
                     ["show interfaces {if}", "show interfaces transceiver detail", "show logging | include {if}"],
@@ -355,43 +577,65 @@ def flap_findings(findings):
             for (host, ifn), n in downs.items() if n >= FLAP_THRESHOLD]
 
 
-# Event families whose "down" is cleared by a later "up" for the same device + object.
-PAIRED = re.compile(r"^%(LINK|LINEPROTO|OSPF(?:v3|V3)?|DUAL|BGP(?:_SESSION)?)-\d-(UPDOWN|ADJCHG|NBRCHANGE|ADJCHANGE)$")
-
-
 def resolve_recovered(findings):
-    """A down followed later by up (same device, family, interface/neighbor) is marked recovered.
-    LINEPROTO down on an interface whose last LINK event is an admin shutdown is info."""
+    """A paired down followed later by up (same device, family, object) is marked recovered.
+    A lineproto down on an interface whose last link event is an admin shutdown is info."""
     last, admin = {}, set()
     for i, f in enumerate(findings):
-        pm = PAIRED.match(f["source"])
-        if pm and f["object"]:
-            last[(f["host"], pm.group(1).split("_")[0].upper(), f["object"])] = i
-        if f["source"].startswith("%LINK-") and f["interface"]:
+        if f["pair"] and f["object"]:
+            last[(f["host"], f["pair"], f["object"])] = i
+        if f["pair"] == "link" and f["interface"]:
             key = (f["host"], f["interface"])
-            admin.add(key) if "administratively down" in f["evidence"] else admin.discard(key)
+            admin.add(key) if f["status"] == "info" else admin.discard(key)
     for i, f in enumerate(findings):
-        pm = PAIRED.match(f["source"])
-        if f["status"] != "issue" or not pm or not f["object"]:
+        if f["status"] != "issue" or not f["pair"] or not f["object"]:
             continue
-        if pm.group(1) == "LINEPROTO" and (f["host"], f["interface"]) in admin:
+        if f["pair"] == "lineproto" and (f["host"], f["interface"]) in admin:
             f["status"], f["cause"], f["next"] = "info", "介面被 shutdown，line protocol 隨之 down", []
             continue
-        j = last[(f["host"], pm.group(1).split("_")[0].upper(), f["object"])]
+        j = last[(f["host"], f["pair"], f["object"])]
         if j != i and findings[j]["status"] == "ok":
             f["status"] = "recovered"
     return findings
+
+
+CLIENT_FAIL = re.compile(r"^%(DOT1X|SESSION_MGR|MAB)-\d-FAIL")
+
+
+def client_fail_findings(findings):
+    counts = Counter(f["host"] for f in findings if CLIENT_FAIL.match(f["source"]))
+    return [finding("L7", "issue", "client-auth",
+                    "大量 client 認證/授權失敗（%d 筆）：檢查 RADIUS 可達性、憑證與 EAP timeout" % n,
+                    ["show aaa servers", "show logging profile wireless filter mac <client-mac>", "show access-session"],
+                    "%s%d client auth failures" % (host + " " if host else "", n), host=host)
+            for host, n in counts.items() if n >= CLIENT_FAIL_THRESHOLD]
+
+
+# Platform hints: (label, regex). Several may match mixed input.
+PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
+    ("NX-OS", r"Cisco Nexus Operating System|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"),
+    ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"),
+    ("Catalyst 9800 WLC (IOS XE)", r"C9800|%CAPWAPAC_SMGR|\{wncd_"),
+    ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|Cisco Controller"),
+    ("Cisco Business / Catalyst 1200/1300", r"%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]"),
+    ("IOS XE", r"Cisco IOS XE Software"),
+    ("IOS / IOS XE", r"%LINK-\d-UPDOWN|%LINEPROTO-\d-|, line protocol is|Cisco IOS Software"),
+]]
+
+
+def detect_platforms(text):
+    return [label for label, rx in PLATFORM_HINTS if rx.search(text)]
 
 
 def analyze(text):
     lines = text.splitlines()
     findings = [f for f in (parse_syslog(l) for l in lines) if f]
     findings = resolve_recovered(findings)
-    findings += flap_findings(findings)
+    findings += flap_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)
     issues = [f for f in findings if f["status"] == "issue"]
     verdict = "NO INPUT" if not findings else ("ISSUES FOUND" if issues else "HEALTHY")
-    return {"verdict": verdict, "issue_count": len(issues), "findings": findings}
+    return {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text), "findings": findings}
 
 
 LAYER_ORDER = ["L1", "L1/QoS", "L2", "L3", "L4", "L7", "SYS", "UNKNOWN"]
@@ -400,7 +644,7 @@ LAYER_NAME = {"L1": "L1 Physical", "L1/QoS": "L1 Physical / QoS", "L2": "L2 Data
 
 
 def render(result):
-    out = []
+    out = ["PLATFORM: %s" % (", ".join(result["platforms"]) or "unknown"), ""]
     by_layer = {}
     for f in result["findings"]:
         by_layer.setdefault(f["layer"], []).append(f)

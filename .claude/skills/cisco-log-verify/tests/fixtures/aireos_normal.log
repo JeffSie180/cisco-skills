@@ -1,0 +1,7 @@
+! SAMPLE DATA (synthetic): healthy AireOS AP join. Formats from Cisco Doc 119286.
+*spamApTask7: Jun 16 12:37:36.038: 00:62:ec:60:ea:20 Discovery Request from 172.16.17.99:46317
+*spamApTask7: Jun 16 12:38:43.473: 00:62:ec:60:ea:20 Join Response sent to 172.16.17.99:46317
+*spamApTask7: Jun 16 12:38:43.473: 00:62:ec:60:ea:20 CAPWAP State: Join
+%CAPWAP-5-DHCP_OPTION_43: Controller address 10.63.84.78 obtained through DHCP
+%CAPWAP-3-EVENTLOG: Discovery Request sent to 10.63.84.78 with discovery type set to 2
+%CAPWAP-5-SENDJOIN: sending Join Request to 10.63.84.78

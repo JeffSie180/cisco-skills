@@ -1,0 +1,4 @@
+! SAMPLE DATA (synthetic). Formats from Cisco Doc 119286 (Troubleshoot a Lightweight AP that Fails to Join a WLC).
+*spamApTask5: Jun 28 11:52:06.536: %CAPWAP-3-DTLS_CLOSED_ERR: capwap_ac_sm.c:7095 00:cc:fc:13:e5:e0: DTLS connection closed forAP 192:168:47:28 (60389), Controller: 10:63:84:78 (5246) Regulatory Domain Mismatch
+*spamApTask7: Jun 28 11:56:49.177: 00:cc:fc:13:e5:e0 Regulatory Domain Mismatch: AP 00:cc:fc:13:e5:e0 not allowed to join. Allowed domains: 802.11bg:-A
+*aaaQueueReader: Jun 28 12:01:00.000: spamRadiusProcessResponse: AP Authorization failure for 00:62:ec:60:ea:20

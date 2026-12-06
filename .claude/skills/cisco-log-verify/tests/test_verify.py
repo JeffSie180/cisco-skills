@@ -114,6 +114,27 @@ for name, text, want in REGRESSION:
     got = verify.analyze(text)
     assert got["verdict"] == want, (name, want, verify.render(got))
 
+# Multi-OS fixtures: each issues file must be flagged, each normal file must stay HEALTHY.
+MULTI_OS = {"nxos": "NX-OS", "wlc9800": "Catalyst 9800", "aireos": "AireOS", "iosxr": "IOS XR", "cbs": "Cisco Business"}
+for stem, plat in MULTI_OS.items():
+    bad, good = load(stem + "_issues.log"), load(stem + "_normal.log")
+    assert bad["verdict"] == "ISSUES FOUND", (stem, verify.render(bad))
+    assert good["verdict"] == "HEALTHY", (stem, verify.render(good))
+    assert any(plat in p for p in bad["platforms"]) and any(plat in p for p in good["platforms"]), (stem, bad["platforms"])
+
+r = load("nxos_issues.log")
+assert any(f["interface"] == "Ethernet1/5" and f["source"] == "flap-detector" for f in r["findings"])
+assert has(r, "L2", "error-disabled") and has(r, "L2", "Peer status") and has(r, "L2", "Type-2")
+assert has(r, "L1", "環境") and has(r, "L3", "OSPF")
+r = load("wlc9800_issues.log")
+assert has(r, "L4", "CAPWAP") and any(f["source"] == "client-auth" for f in issues(r))
+r = load("aireos_issues.log")
+assert has(r, "L4", "DTLS") and has(r, "L1", "regulatory") and has(r, "L7", "authorization")
+r = load("iosxr_issues.log")
+assert has(r, "L1", "link down") and has(r, "L3", "BGP") and len(issues(r, "L2")) == 1
+r = load("cbs_issues.log")
+assert any(f["interface"] == "gi1/0/8" and f["source"] == "flap-detector" for f in r["findings"])
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")

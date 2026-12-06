@@ -1,0 +1,76 @@
+# NX-OS（Nexus 3000/9000，standalone NX-OS mode）
+
+查修邏輯同 [osi-layers.md](osi-layers.md)，此檔只列 NX-OS 的差異。ACI mode 的 Nexus 不在範圍內（由 APIC 管理，CLI 與 log 不同）。
+
+版本（查閱日 2026-12-06）：Nexus 9000 最新為 10.6(4)M / 10.6(3)F。回答「最新版」前先重新查 release notes。
+
+## 共通差異
+
+- 分頁：`terminal length 0`。設定模式同 IOS（`configure terminal`）；存檔用 `copy running-config startup-config`。
+- Log：`show logging logfile`（持久 log 檔），`show logging last 50`。格式：`2024 Jan 21 05:27:35 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)`。
+- 介面名稱：`Ethernet1/5`、`port-channel100`、`mgmt0`、`loopback0`、`nve1`。
+- 管理介面在 `management` VRF：`ping 10.1.1.1 vrf management`。
+- 功能需先 `feature <name>` 才有指令（`feature ospf`、`feature vpc`、`feature lacp`）；指令不存在時先 `show running-config | include feature`。
+
+## L1 Physical
+
+| 指令 | 判讀 |
+|---|---|
+| `show interface Ethernet1/5` | 首行 `Ethernet1/5 is down (Link not connected)` / `(Link failure)` / `(errDisabled)` / `(Administratively down)`；計數器 `CRC`、`runts`、`giants`、`input error` |
+| `show interface status` | `connected`、`notconnec`、`sfpAbsent`、`xcvrAbsen`、`disabled`、`errDisabled` |
+| `show interface Ethernet1/5 transceiver details` | DOM 值與 alarm/warning 門檻 |
+| `show environment` | `PLATFORM-2-PS_FAIL`、FAN、`MOD_TEMP` 告警的狀態 |
+
+Link flap（Doc 221572）：`%ETHPORT-5-IF_DOWN_LINK_FAILURE` 反覆出現 → 先看兩端 `show interface ... transceiver details`、換線/光模組；同時檢查 port-channel 成員事件（`%ETH_PORT_CHANNEL-5-PORT_DOWN`）。
+
+## L2 Data Link
+
+- err-disabled：`show interface status err-disabled`。**errdisable recovery 預設關閉**；開啟後預設 interval 300 秒（範圍 30–65535），`errdisable recovery cause <cause>`。
+- Port-channel：`show port-channel summary`（`(P)` up in port-channel、`(s)` suspended、`(D)` down）。
+- STP：`show spanning-tree`、`show spanning-tree blockedports`、`show spanning-tree inconsistentports`。
+- MAC move：`%L2FM-4-L2FM_MAC_MOVE` → `show mac address-table address <mac>`。
+
+### vPC（Doc 217989）
+
+```
+show vpc brief
+show vpc peer-keepalive
+show vpc consistency-parameters global
+show vpc consistency-parameters interface port-channel <N>
+show vpc consistency-parameters vlans
+```
+
+| 欄位 | 正常 | 異常的意義 |
+|---|---|---|
+| `Peer status` | `peer adjacency formed ok` | `peer link is down`：peer-link 斷，secondary 會 suspend 自己的 vPC |
+| `vPC keep-alive status` | `peer is alive` | keepalive 斷 + peer-link 斷 = 可能 dual-active |
+| `Configuration consistency status` | `success` | **Type-1** 不一致：vPC 被 suspend（流量中斷） |
+| `Type-2 consistency status` | `success` | Type-2 不一致：vPC 不 suspend，但可能造成部分 VLAN 或功能異常 |
+| vPC 列 `Consistency` | `success` | `failed` + Reason（如 `Compatibility check failed`、`Peer-link is down`） |
+
+處置（需確認）：依 `consistency-parameters` 列出的差異讓兩台設定一致；**不要**同時在兩台 reload 或關 peer-link。
+
+## L3 Network
+
+| IOS | NX-OS |
+|---|---|
+| `show ip ospf neighbor` | `show ip ospf neighbors [vrf all]` |
+| `show ip bgp summary` | `show bgp ipv4 unicast summary [vrf all]` |
+| `show ip interface brief` | `show ip interface brief [vrf all]` |
+| `show standby brief` | `show hsrp brief` |
+
+OSPF log 格式（community 佐證）：`%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.100.16.6 on Ethernet10/3 went DOWN`。
+
+## 系統
+
+- `show system resources`、`show processes cpu sort`、`show system internal ...`（內部指令，輸出隨版本變）。
+- `%SYSMGR-2-HASWITCHOVER_START`：supervisor 切換 → `show module`、`show system reset-reason`。
+- Debug 優先用 `ethanalyzer local interface inband`（control-plane 抓包）而不是大量 debug；開任何 debug 前同樣遵守 SKILL.md 安全規則。
+
+## 參考
+
+- [Troubleshoot Link Flap Issue on Nexus 9000 (Doc 221572)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/221572-troubleshoot-link-flap-issue-on-nexus-90.html)
+- [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
+- [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
+- [Nexus 9000 Interfaces Configuration Guide, 10.6(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/interfaces/cisco-nexus-9000-series-nx-os-interfaces-configuration-guide-release-106x/m_configuring_basic_interface_parameters_93x.html)（errdisable recovery）
+- [Nexus 9000 NX-OS Release Notes 10.6(3)F](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/release-notes/cisco-nexus-9000-nxos-release-notes-1063sF.html)

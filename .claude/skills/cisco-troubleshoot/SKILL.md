@@ -1,11 +1,28 @@
 ---
 name: cisco-troubleshoot
-description: Cisco IOS / IOS XE 網路查修（troubleshooting）專用流程，依 OSI 七層逐層隔離故障，依據 Cisco 原廠文件給出 read-only show 指令、判讀標準與下一步。Use when the user reports a Cisco router/switch problem — 查修、斷線、連不上、ping 不通、port down、err-disabled、CRC errors、介面 flapping、VLAN/trunk/STP 問題、OSPF/EIGRP/BGP neighbor down、ACL/NAT 擋流量、DHCP/DNS/AAA/SSH/NTP 失敗，or pastes `show` output / syslog such as `%LINK-3-UPDOWN`, `%PM-4-ERR_DISABLE`, `%OSPF-5-ADJCHG`.
+description: Cisco 網路查修（troubleshooting）專用流程，涵蓋 IOS、IOS XE（Catalyst 9000）、NX-OS（Nexus、vPC）、Catalyst 9800 / AireOS WLC、IOS XR、Cisco Business / Catalyst 1200/1300，先辨識 OS 再依 OSI 七層逐層隔離故障，依據 Cisco 原廠文件給出 read-only show 指令、判讀標準與下一步。Use when the user reports a Cisco switch/router/WLC problem — 查修、斷線、連不上、ping 不通、port down、err-disabled、CRC errors、介面 flapping、VLAN/trunk/STP、vPC peer-link down、OSPF/EIGRP/BGP neighbor down、ACL/NAT、DHCP/DNS/AAA/SSH/NTP 失敗、AP join 不上、CAPWAP、Wi-Fi 連不上、802.1X 失敗，or pastes `show` output / syslog such as `%LINK-3-UPDOWN`, `%ETHPORT-5-IF_DOWN_LINK_FAILURE`, `%CAPWAP-3-DTLS_CLOSED_ERR`, `%LINK-W-Down`.
 ---
 
 # Cisco 查修（OSI 七層）
 
-範圍：Cisco IOS、IOS XE（Catalyst 9000、ISR/ASR/C8000）。NX-OS、IOS XR 指令與 log 格式不同，見文末「平台差異」。
+範圍：IOS、IOS XE（Catalyst 9000、ISR/ASR/C8000）、NX-OS（standalone mode）、Catalyst 9800 與 AireOS WLC、IOS XR、Cisco Business 250/350 與 Catalyst 1200/1300。
+**不在範圍**：Meraki MS（雲端管理，用 Dashboard）、ACI mode 的 Nexus（由 APIC 管理）。遇到時直接告訴使用者並改看該產品文件。
+
+## Step 0. 先辨識 OS（決定指令與 log 格式）
+
+使用者沒說時，請他貼 `show version` 的前幾行（AireOS 用 `show sysinfo`），依特徵分流：
+
+| 特徵 | OS | 細節檔 |
+|---|---|---|
+| `Cisco IOS XE Software`；Catalyst 9000、ISR 4000、C8000 | IOS XE | [osi-layers.md](references/osi-layers.md) |
+| `Cisco IOS Software` + `15.x`；2960-X 等舊機 | IOS | [osi-layers.md](references/osi-layers.md)（15.2(7)E 軟體支援已於 2025-08-31 結束） |
+| `Cisco Nexus Operating System (NX-OS)`；log 有 `%ETHPORT-` | NX-OS | [nxos.md](references/nxos.md) |
+| `C9800`、`show wireless ...` 可用；log 有 `wncd`、`AP Event:` | 9800 WLC（IOS XE） | [wireless.md](references/wireless.md) + osi-layers.md |
+| `show sysinfo` 有 `Product Version 8.x`；prompt `(Cisco Controller) >` | AireOS WLC | [wireless.md](references/wireless.md) |
+| `Cisco IOS XR Software`；log 開頭 `RP/0/RP0/CPU0:` | IOS XR | [iosxr.md](references/iosxr.md) |
+| CBS250/350、C1200/C1300；log `%LINK-W-Down: gi1/0/1` | Cisco Business | [cbs.md](references/cbs.md) |
+
+各 OS 關閉分頁：IOS / IOS XE / NX-OS / IOS XR 用 `terminal length 0`；AireOS 用 `config paging disable`；Cisco Business 用 `terminal datadump`。
 
 ## 0. 安全規則（每次都遵守）
 
@@ -14,7 +31,8 @@ description: Cisco IOS / IOS XE 網路查修（troubleshooting）專用流程，
 3. **`clear counters` 前先存一次輸出**，作為比較基準。
 4. 變更前先備份：`copy running-config flash:pre-change.cfg`（會寫入 flash，先確認空間與檔名，並經使用者同意），或請使用者用既有備份流程。
 5. IOS XE 26.1.1 起預設封鎖 insecure CLI 指令（類別：line transport、device server、file transfer、SNMP、passwords、miscellaneous；完整清單見 Resilient Infrastructure Playbook，其中包含 telnet client `telnet <ip>`）。升級時若 running-config 已有 insecure 設定，系統會自動加上 `system mode insecure` 避免中斷。指令被拒時先 `show version` 確認版本、`show system insecure configuration`（17.18.2 起）查看；**不要自行開啟 `system mode insecure`**（原廠定位為暫時性、未來版本會移除），改用安全替代指令。26.2.1 起 factory config 預設關閉 HTTPS server（Web UI / RESTCONF 需 `ip http secure-server`）；SSH v1 不支援。
-6. 有 management VRF（如 Catalyst 9000 的 `Mgmt-vrf`）時，`ping`、`traceroute`、AAA、NTP 測試要指定 `vrf <name>`，否則結果會誤導。
+6. 有 management VRF（如 Catalyst 9000 的 `Mgmt-vrf`、NX-OS 的 `management`）時，`ping`、`traceroute`、AAA、NTP 測試要指定 `vrf <name>`，否則結果會誤導。
+7. 各 OS 的變更特性：**AireOS 的 `config ...` 指令立即生效**（沒有 configure 模式緩衝）；**IOS XR 為兩段式 commit**，遠端變更建議 `commit confirmed <秒數>`；9800 查 client / AP 問題優先用 RA trace（`debug wireless mac <mac>`），影響比傳統 debug 小；NX-OS vPC 環境不要同時對兩台 peer 做 reload 或改 peer-link。
 
 ## 1. 選擇查修方法
 
@@ -28,13 +46,13 @@ description: Cisco IOS / IOS XE 網路查修（troubleshooting）專用流程，
 
 ## 2. 開場資訊蒐集
 
-先問清楚（缺的就問使用者）：設備型號與版本（`show version`）、stack / 備援狀態（`show switch`、`show redundancy`）、受影響範圍（單一 host / VLAN / 站點）、開始時間、最近變更（`show archive log config all`，需事先設定 `archive` → `log config` → `logging enable`，且不完整記錄所有變更；或 `show logging | include CONFIG_I`）。
+先問清楚（缺的就問使用者）：設備型號與版本（`show version`，Step 0 已取得）、stack / 備援狀態（`show switch`、`show redundancy`）、受影響範圍（單一 host / VLAN / 站點）、開始時間、最近變更（`show archive log config all`，需事先設定 `archive` → `log config` → `logging enable`，且不完整記錄所有變更；或 `show logging | include CONFIG_I`）。
 
 接著取得 log：`show logging`（或 `show logging | include %`）。**若使用者貼了 log 或 show 輸出，用 `cisco-log-verify` skill 的 script 自動分類到 OSI 層**，再依下列各層深入。
 
 ## 3. 逐層查修
 
-各層的指令、異常判讀與處置細節在 [references/osi-layers.md](references/osi-layers.md)。概要：
+下表為 **IOS / IOS XE 基準**，細節在 [references/osi-layers.md](references/osi-layers.md)。其他 OS 依 Step 0 的結果改用對應檔（nxos.md、wireless.md、iosxr.md、cbs.md）的指令，不要直接套用下表的 IOS 語法。概要：
 
 | 層 | 主要檢查 | 關鍵指令 |
 |---|---|---|
@@ -67,11 +85,14 @@ L5–L7 在 router/switch 上可見的資訊有限，主要是「設備自身提
 
 ## 5. 平台差異（簡表）
 
-| 項目 | IOS / IOS XE | NX-OS | IOS XR |
-|---|---|---|---|
-| err-disabled 查詢 | `show interfaces status err-disabled` | `show interface status err-disabled` | 無同名機制（看 `show interfaces` 與 `show logging`） |
-| Routing neighbor | `show ip ospf neighbor` | `show ip ospf neighbors` | `show ospf neighbor` |
-| Log 格式 | `%FAC-SEV-MNEMONIC` | `%FAC-SEV-MNEMONIC`（facility 名稱不同） | `...: fac[pid]: %SUB-FAC-SEV-MNEM` |
+| 項目 | IOS / IOS XE | NX-OS | IOS XR | AireOS | Cisco Business |
+|---|---|---|---|---|---|
+| Log | `show logging` | `show logging logfile` | `show logging` | `show msglog`、`show traplog` | `show logging`、`show logging file` |
+| err-disabled | `show interfaces status err-disabled` | `show interface status err-disabled` | 無同名機制 | — | `show errdisable interfaces` |
+| OSPF neighbor | `show ip ospf neighbor` | `show ip ospf neighbors` | `show ospf neighbor` | — | — |
+| Log tag | `%FAC-SEV-MNEM` | `%FAC-SEV-MNEM`（`ETHPORT`、`ETH_PORT_CHANNEL`、`VPC`） | `node: proc[pid]: %GRP-FAC-SEV-MNEM` | `*task: ... %CAPWAP-3-...` 與純文字 | `%FAC-<字母>-Mnem`（W=4、I=6） |
+
+**生命週期提醒**（查閱日 2026-12-06）：AireOS 8.10 已 end-of-life，security fix 於 2025-01-30 結束、TAC 支援到 2027-01-31（最後 build 8.10.190 或 8.10.196，原廠來源不一致），應規劃遷移至 9800；IOS 15.2(7)E 軟體支援 2025-08-31 結束。
 
 ## References（原廠文件，查閱日 2026-12-06）
 
@@ -88,5 +109,7 @@ L5–L7 在 router/switch 上可見的資訊有限，主要是「設備自身提
 - [Troubleshoot HSRP (Doc 10583)](https://www.cisco.com/c/en/us/support/docs/ip/hot-standby-router-protocol-hsrp/10583-62.html)
 - [TDR for Cable Status (Catalyst 9000)](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/infra/tdr/tdr-for-cable-status.html)
 - [Catalyst 9300 Command Reference, IOS XE 17.18](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-18/command_reference/b_1718_9300_cr.html)
+- [Catalyst 2960-X Series support page](https://www.cisco.com/c/en/us/support/switches/catalyst-2960-x-series-switches/series.html)、[IOS 15.2(7)E EoL notice（Industrial IoT 系列）](https://www.cisco.com/c/en/us/products/collateral/switches/industrial-ethernet-5000-series-switches/ios-release-15-2-7e-industrial-iot-switches-eol.html)（EoS 日期依機型不同，以該機型頁面為準）
+- 其他 OS 的原廠文件列在各自的 references 檔（nxos.md、wireless.md、iosxr.md、cbs.md）。
 
 版本會更新：回答「最新版」相關問題前，先重新查 Cisco 官網，不要只依這份清單。

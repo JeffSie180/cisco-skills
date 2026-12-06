@@ -1,0 +1,6 @@
+! SAMPLE DATA (synthetic): healthy Cisco Business switch.
+01-Jan-2010 05:29:46 :%INIT-I-Startup: Warm Startup
+01-Jan-2010 05:29:02 :%LINK-I-Up:  Vlan 1
+01-Jan-2010 05:30:00 :%LINK-W-Down:  gi1/0/2
+01-Jan-2010 05:30:05 :%LINK-I-Up:  gi1/0/2
+01-Jan-2010 05:30:35 :%STP-W-PORTSTATUS: gi1/0/2: STP status Forwarding

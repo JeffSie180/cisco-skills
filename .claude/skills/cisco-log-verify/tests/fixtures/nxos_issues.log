@@ -1,0 +1,20 @@
+! SAMPLE DATA (synthetic). Formats from Cisco Docs 221572, 217989 and the N9K 10.6(2)F System Messages Reference.
+2024 Jan 21 05:27:35 N9K-C93180YC-FX %ETH_PORT_CHANNEL-5-FOP_CHANGED: port-channel100: first operational port changed from Ethernet1/5 to none
+2024 Jan 21 05:27:35 N9K-C93180YC-FX %ETH_PORT_CHANNEL-5-PORT_DOWN: port-channel100: Ethernet1/5 is down
+2024 Jan 21 05:27:35 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)
+2024 Jan 21 05:27:35 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_PORT_CHANNEL_MEMBERS_DOWN: Interface port-channel100 is down (No operational members)
+2024 Jan 21 05:27:40 N9K-C93180YC-FX %ETHPORT-5-IF_UP: Interface Ethernet1/5 is up in mode access
+2024 Jan 21 05:27:45 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)
+2024 Jan 21 05:27:50 N9K-C93180YC-FX %ETHPORT-5-IF_UP: Interface Ethernet1/5 is up in mode access
+2024 Jan 21 05:27:55 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)
+2024 Jan 21 05:30:00 N9K-C93180YC-FX %STP-2-BLOCK_BPDUGUARD: Received BPDU on port Ethernet1/14, vlan 10 with BPDU Guard enabled. Disabling port.
+2024 Jan 21 05:30:00 N9K-C93180YC-FX %ETHPORT-2-IF_DOWN_ERROR_DISABLED: Interface Ethernet1/14 is down (Error disabled. Reason:BPDUGuard)
+2024 Jan 21 05:31:00 N9K-C93180YC-FX %PLATFORM-2-PS_FAIL: Power supply 2 failed or shut down (Serial number ABC12345678)
+2024 Jan 21 05:32:00 N9K-C93180YC-FX %OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.100.16.6 on Ethernet1/3 went DOWN
+Ethernet1/14 is down (errDisabled)
+vPC domain id                     : 1
+Peer status                       : peer link is down
+vPC keep-alive status             : peer is alive
+Configuration consistency status  : success
+Type-2 consistency status         : failed
+123   Po123         down   failed      Peer-link is down     -

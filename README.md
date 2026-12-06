@@ -1,6 +1,6 @@
 # Cisco Troubleshooting Skills for Claude Code
 
-兩個 [Claude Code](https://claude.com/claude-code) Agent Skills，用來查修 Cisco IOS / IOS XE 網路設備：
+兩個 [Claude Code](https://claude.com/claude-code) Agent Skills，用來查修 Cisco switch / router / WLC：
 
 | Skill | 用途 |
 |---|---|
@@ -11,8 +11,17 @@
 
 ## 範圍
 
-- **支援**：Cisco IOS、IOS XE（Catalyst 9000、ISR 4000、Catalyst 8000 等），已納入 IOS XE 26.x 的行為變更（insecure CLI 預設封鎖、HTTPS server 預設關閉）。
-- **部分支援**：NX-OS、IOS XR 的 syslog 可判讀；`show` 輸出格式不同，多半不會被辨識。
+| OS | 查修流程（cisco-troubleshoot） | Log / 狀態驗證（verify.py） |
+|---|---|---|
+| IOS XE（Catalyst 9000、ISR、C8000） | 完整，含 IOS XE 26.x 行為變更（insecure CLI 預設封鎖、HTTPS server 預設關閉） | syslog + 主要 `show` 指令 |
+| IOS（2960-X 等，15.2E） | 同 IOS XE 基準 | 同上 |
+| NX-OS（Nexus 3000/9000 standalone） | 差異檔：err-disable、port-channel、**vPC**、L3 指令對照 | syslog（`ETHPORT`、`ETH_PORT_CHANNEL`、`STP`、`PLATFORM`…）+ `show interface`、`show vpc brief` |
+| Catalyst 9800 WLC | 無線分層：RF / 802.11 / CAPWAP / 802.1X | AP join/disjoin 配對、client 認證失敗統計 |
+| AireOS WLC（8.10，已 EoL） | 同上，含 CLI 對照與生命週期提醒 | `%CAPWAP-*` 與純文字訊息（Regulatory Domain Mismatch、AP Authorization failure…） |
+| IOS XR | 簡要：兩段式 commit、指令對照 | syslog（`PKT_INFRA`、`ROUTING`、`SECURITY-LOGIN`）+ `show ipv4 interface brief` |
+| Cisco Business 250/350、Catalyst 1200/1300 | CLI 差異、字母 severity | syslog（`%LINK-W-Down`） |
+
+- **不在範圍**：Meraki MS（雲端管理）、ACI mode Nexus（APIC 管理）。
 - **不做**：不會連線設備、不會下設定。所有設定變更都需要使用者確認後自行執行。
 
 ## 目錄結構
@@ -21,7 +30,12 @@
 .claude/skills/
 ├── cisco-troubleshoot/
 │   ├── SKILL.md                    # 查修流程、安全規則、輸出格式、平台差異、原廠參考文件
-│   └── references/osi-layers.md    # L1–L7 + 系統層：症狀 → 指令 → 判讀 → 處置
+│   └── references/
+│       ├── osi-layers.md           # IOS / IOS XE 基準：L1–L7 + 系統層
+│       ├── nxos.md                 # NX-OS 差異、vPC
+│       ├── wireless.md             # Catalyst 9800 與 AireOS WLC
+│       ├── iosxr.md                # IOS XR 簡要
+│       └── cbs.md                  # Cisco Business / Catalyst 1200/1300
 └── cisco-log-verify/
     ├── SKILL.md                    # 驗證流程、結果解讀、限制
     ├── scripts/verify.py           # 判讀 script（Python 3.9+，只用 stdlib）
@@ -44,7 +58,7 @@ git clone <this-repo-url> cisco-skills
 mkdir -p ~/.claude/skills && ln -s "$PWD/cisco-skills/.claude/skills/cisco-troubleshoot" "$PWD/cisco-skills/.claude/skills/cisco-log-verify" ~/.claude/skills/
 ```
 
-Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log，或說「Gi1/0/5 一直 err-disabled 幫我查」。也可以直接輸入 `/cisco-troubleshoot`、`/cisco-log-verify`。
+Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、說「Gi1/0/5 一直 err-disabled 幫我查」、「vPC peer-link down」或「AP join 不上 9800」。也可以直接輸入 `/cisco-troubleshoot`、`/cisco-log-verify`。
 
 ## 單獨使用 verify.py
 
@@ -63,6 +77,7 @@ python3 .claude/skills/cisco-log-verify/scripts/verify.py --json show_logging.tx
 範例輸出：
 
 ```
+PLATFORM: IOS / IOS XE
 ## L1 Physical
 [FAIL] show interfaces counters GigabitEthernet1/0/3 — CRC = 1490（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）
        evidence: 1532 input errors, 1490 CRC, 0 frame, 0 overrun, 0 ignored
@@ -80,19 +95,28 @@ VERDICT: ISSUES FOUND (12 issue(s))
 目前可判讀：
 
 - **Syslog**：LINK / LINEPROTO、ILPOWER、transceiver DOM、環境告警、err-disable、STP（BPDU / Root / Loop Guard、PVID / port type 不一致）、MAC flap、port-security、EtherChannel、CDP mismatch、UDLD、storm control、OSPF / OSPFv3 / EIGRP / BGP、重複 IP、HSRP / VRRP、ACL、NAT、登入、AAA、SSH、NTP、DHCP、SNMP、SYS（CPU、記憶體、重開機、設定變更）。
-- **恢復配對**：同一台設備、同一介面或 neighbor 先 down 後 up，會標成 `[RCVD]`；介面被 admin shutdown 時，line protocol down 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
-- **Flapping**：同一台設備的同一介面 down ≥ 3 次。
-- **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor）、`show spanning-tree`、`show aaa servers`。
+- **NX-OS**：`ETHPORT` link / err-disable / port-channel 成員、`ETH_PORT_CHANNEL`、STP（含 vPC peer-link inconsistency）、`L2FM` MAC move、`PLATFORM` 電源/風扇/溫度、`SYSMGR`、OSPF `ADJCHANGE`。
+- **無線**：9800 `AP_JOIN_DISJOIN`（依 AP MAC 配對 Joined 恢復）、`DOT1X` / `SESSION_MGR` FAIL（同一設備 ≥ 10 筆才判異常）；AireOS `CAPWAP` DTLS 錯誤與純文字 join 失敗訊息。
+- **IOS XR**：`PKT_INFRA-LINK` / `LINEPROTO`、`ROUTING-OSPF` / `BGP`、`SECURITY-LOGIN`，可解析 `RP/0/RP0/CPU0:` 前綴。
+- **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7）、`gi1/0/1` 介面名稱。
+- **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
+- **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員）先 down 後 up，會標成 `[RCVD]`；介面被 admin shutdown 時，line protocol down 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
+- **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
+- **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor、IOS XR 格式）、`show spanning-tree`、`show aaa servers`；NX-OS `show interface`、`show interface brief`、`show vpc brief`；IOS XR `show ipv4 interface brief`。
 
 ### 驗證方式
 
-除了 [`tests/`](.claude/skills/cisco-log-verify/tests/test_verify.py) 的 fixture 與 29 個 regression case，本版另由 3 個獨立 agent 交叉檢查：
+除了 [`tests/`](.claude/skills/cisco-log-verify/tests/test_verify.py) 的 fixture 與 29 個 regression case，**IOS / IOS XE 規則**另由 3 個獨立 agent 交叉檢查：
 
 1. 依 Cisco 文件逐條核對 syslog mnemonic 與 severity。
 2. 用 34 組對抗輸入測試 false positive / false negative。
 3. 依原廠 command reference 與 tech note 審查查修內容。
 
-找到的問題均已修正並加入 regression test。限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`），測試資料皆為合成資料，未使用真實設備輸出驗證。
+找到的問題均已修正並加入 regression test。
+
+**NX-OS、9800、AireOS、IOS XR、Cisco Business 規則尚未經獨立審查**：只用各一組「有問題」與「正常必須判 HEALTHY」的 fixture 驗證，log 格式取自原廠文件範例，但規則與 fixture 由同一人撰寫。
+
+限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或依命名慣例推定（NX-OS OSPF / VPC syslog、Cisco Business `PORTSTATUS`、IOS XR `AUTHEN_FAIL`）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
@@ -112,7 +136,18 @@ python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 - [System Message Guide for Cisco IOS XE 26.1.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/26_xe/syslogs/26-1-x/b-system-message-guide-26-1-x.pdf)
 - [Troubleshoot Switch Port and Interface Problems](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-6500-series-switches/12027-53.pdf)
 - [Recover Errdisable Port State on Cisco IOS Platforms](https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/69980-errdisable-recovery.html)
+- [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
+- [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
+- [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)
+- [Troubleshoot a Lightweight AP that Fails to Join a WLC (Doc 119286)](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/119286-lap-notjoin-wlc-tshoot.html)
+- [Cisco 8000 Logging Services Command Reference (IOS XR)](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)
+- [Cisco Business 350 CLI Guide: SYSLOG Commands](https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/CLI/cbs-350-cli-/syslog-commands.html)
+- 完整清單見各 SKILL.md 與 `references/*.md`。
+
+## 授權
+
+[MIT License](LICENSE)。引用的 Cisco 文件版權屬 Cisco，本 repo 只放連結與自行整理的摘要。
 
 ## 免責聲明
 
-本專案與 Cisco Systems, Inc. 無關，也未經其認可。Cisco、IOS、IOS XE、Catalyst 為 Cisco 的商標。判讀結果僅供參考，不能取代原廠文件或 Cisco TAC。對正式環境設備下任何設定前，請自行確認影響。
+本專案與 Cisco Systems, Inc. 無關，也未經其認可。Cisco、IOS、IOS XE、IOS XR、NX-OS、Nexus、Catalyst、AireOS 為 Cisco 的商標。判讀結果僅供參考，不能取代原廠文件或 Cisco TAC。對正式環境設備下任何設定前，請自行確認影響。

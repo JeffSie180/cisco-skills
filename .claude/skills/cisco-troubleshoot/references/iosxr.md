@@ -1,0 +1,39 @@
+# IOS XR（簡要）
+
+IOS XR 主要用在 SP router（ASR 9000、NCS 5500、Cisco 8000），不是 campus switch，此檔只列與 IOS 不同、查修會踩到的地方。最新版 26.2.1（查閱日 2026-12-06）。
+
+## 安全與設定
+
+- 分頁：`terminal length 0`。
+- **兩段式 commit**：`configure` 後的變更在 `commit` 前不生效；`show configuration` 看待提交內容，`abort` 放棄。
+- 建議用 `commit confirmed <秒數>`：時間內沒有再下 `commit` 會自動 rollback，適合遠端改 ACL / routing 時避免失聯。
+- 回溯：`show configuration commit list`、`rollback configuration last 1`（需使用者確認）。
+
+## Log 格式
+
+```
+RP/0/RP0/CPU0:Mar  5 06:58:13.053 UTC: config[66985]: %MGBL-SYS-5-CONFIG_I : Configured from console by lab
+LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interface HundredGigE0/0/0/0, changed state to Up
+```
+
+開頭是 node（`RP/0/RP0/CPU0`、`LC/0/4/CPU0`），之後是 process[pid]。Tag 為 `%GROUP-FACILITY-SEV-MNEMONIC`。
+
+## 指令對照
+
+| 用途 | IOS | IOS XR |
+|---|---|---|
+| 介面摘要 | `show ip interface brief` | `show ipv4 interface brief` |
+| 介面細節 | `show interfaces <if>` | `show interfaces <if>`（名稱如 `HundredGigE0/0/0/0`、`Bundle-Ether1`） |
+| EtherChannel | `show etherchannel summary` | `show bundle Bundle-Ether1` |
+| OSPF | `show ip ospf neighbor` | `show ospf neighbor` |
+| BGP | `show ip bgp summary` | `show bgp ipv4 unicast summary` |
+| Route | `show ip route` | `show route` |
+| 模組/平台 | `show module` | `show platform` |
+| 光模組 | `show interfaces transceiver` | `show controllers <if> phy` |
+
+沒有 IOS 那種 err-disable 機制；link 問題看 `show interfaces` 與 `show logging`。
+
+## 參考
+
+- [Cisco 8000 System Monitoring Command Reference: Logging Services](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)
+- [NCS 5500 Release Notes, IOS XR 26.2.1](https://www.cisco.com/c/en/us/td/docs/routers/iosxr/release-notes/26xx/cisco-ncs5500-series-routers-release-notes-2621.html)

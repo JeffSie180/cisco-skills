@@ -1,6 +1,6 @@
 ---
 name: cisco-log-verify
-description: 驗證 Cisco IOS / IOS XE 的 error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與 `show` 輸出，自動依 OSI 層分類、判讀 severity、標出異常與下一步指令，並給出 HEALTHY / ISSUES FOUND 判定。Use when the user pastes Cisco `show logging`, syslog lines, `show interfaces`, `show ip interface brief`, `show ip ospf neighbor`, `show ip bgp summary`, `show interfaces status`, `show aaa servers` output, or asks to 驗證 log、檢查狀態、修復後確認、判讀 error log. Pairs with the cisco-troubleshoot skill.
+description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與 `show` 輸出，支援 IOS、IOS XE、NX-OS（含 vPC）、Catalyst 9800 / AireOS WLC、IOS XR、Cisco Business / Catalyst 1200/1300，自動辨識平台、依 OSI 層分類、判讀 severity、標出異常與下一步指令，並給出 HEALTHY / ISSUES FOUND 判定。Use when the user pastes Cisco `show logging`, `show logging logfile`, `show msglog`, syslog lines, `show interfaces`, `show ip interface brief`, `show vpc brief`, `show ip ospf neighbor`, `show ip bgp summary`, `show interfaces status`, `show aaa servers` output, AP join / CAPWAP / 802.1X logs, or asks to 驗證 log、檢查狀態、修復後確認、判讀 error log. Pairs with the cisco-troubleshoot skill.
 ---
 
 # Cisco Log / 狀態驗證
@@ -9,28 +9,29 @@ description: 驗證 Cisco IOS / IOS XE 的 error log（syslog `%FACILITY-SEVERIT
 
 ## 流程
 
-1. **取得輸入**。使用者沒給時，請他在設備上執行並貼回（全部是 read-only）：
-   ```
-   terminal length 0
-   show logging
-   show interfaces
-   show ip interface brief
-   show interfaces status
-   show ip ospf neighbor
-   show ip bgp summary
-   show aaa servers
-   ```
-   只需貼與症狀相關的部分。
+1. **取得輸入**。使用者沒給時，請他在設備上執行並貼回（全部是 read-only），只需貼與症狀相關的部分：
+
+   | OS | 指令 |
+   |---|---|
+   | IOS / IOS XE | `terminal length 0`、`show logging`、`show interfaces`、`show ip interface brief`、`show interfaces status`、`show ip ospf neighbor`、`show ip bgp summary`、`show aaa servers` |
+   | NX-OS | `terminal length 0`、`show logging logfile`、`show interface`、`show interface brief`、`show ip interface brief vrf all`、`show vpc brief` |
+   | 9800 WLC | `terminal length 0`、`show logging`、`show logging \| include AP Event:` |
+   | AireOS WLC | `config paging disable`、`show msglog`、`show traplog` |
+   | IOS XR | `terminal length 0`、`show logging`、`show ipv4 interface brief` |
+   | Cisco Business | `terminal datadump`、`show logging`、`show logging file` |
 2. **存檔再執行**：把輸入寫到 scratchpad 的暫存檔，然後執行（Python 3.9+，只用 stdlib）：
    ```bash
    python3 -I <skill-dir>/scripts/verify.py /path/to/input.txt
    ```
    需要結構化結果時加 `--json`。可一次給多個檔案；不給檔案則讀 stdin。
 3. **解讀結果**：
+   - 第一行 `PLATFORM:` 是 script 依 log 特徵推測的 OS（例如 `NX-OS`、`AireOS WLC`）；推測錯或為 `unknown` 時，以使用者提供的 `show version` 為準。
    - `[FAIL]` 異常、`[ OK ]` 正常、`[RCVD]` 先 down 後已恢復、`[INFO]` 參考（例如 admin down）。
    - `sev=N`：syslog severity 0–7，數字越小越嚴重（0 emergency … 7 debugging，依 Cisco System Message Guide）。
    - `flap-detector`：同一台設備的同一介面在輸入中 down ≥ 3 次，判定 flapping。
-   - 恢復配對：同一台設備（依 syslog 前綴的 hostname / IP 區分）、同一介面或 neighbor 的 LINK、LINEPROTO、OSPF、EIGRP、BGP 事件，先 down 後 up 標成 `[RCVD]`。
+   - 恢復配對：同一台設備（依 syslog 前綴的 hostname / IP 區分）、同一物件的同類事件先 down 後 up 標成 `[RCVD]`。類別有 link（含 NX-OS `ETHPORT`、IOS XR `PKT_INFRA-LINK`、Cisco Business `%LINK-W-Down`）、line protocol、OSPF、EIGRP、BGP、AP join（9800 依 AP MAC）、port-channel 成員。
+   - `client-auth`：9800 的 `%DOT1X-5-FAIL` / `%SESSION_MGR-5-FAIL` 單筆只是 `[INFO]`；同一台設備 ≥ 10 筆才判為 `[FAIL]`（系統性問題，如 RADIUS 不可達）。
+   - `text-match`：AireOS 沒有 `%` tag 的純文字訊息（如 `Regulatory Domain Mismatch`、`AP Authorization failure`）。
    - `Unclassified`：未收錄的 mnemonic。到該版本的 System Message Guide 查 Explanation 與 Recommended Action，並把結果告訴使用者；若常見，建議新增規則到 `SYSLOG_RULES`。
    - Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 4. **回報**：依 script 的「建議從最低的異常層開始處理」排序，交給 `cisco-troubleshoot` 的逐層流程深入。上層症狀常由下層引起（例如 OSPF down 由 L1 flapping 造成），報告時要指出這種因果。
@@ -40,7 +41,11 @@ description: 驗證 Cisco IOS / IOS XE 的 error log（syslog `%FACILITY-SEVERIT
 
 - 只看到使用者貼的內容。沒有 `show logging` 的時間範圍資訊時，無法判斷事件是否仍在發生。
 - 計數器是累計值：非零不代表現在仍在發生，要 `clear counters` 後比較。
-- 欄位 parser 依 IOS / IOS XE 預設格式；NX-OS、IOS XR 的 `show` 輸出可能不被辨識（syslog 部分仍可用）。
+- `show` parser 以 IOS / IOS XE 為主；NX-OS 支援 `show interface`、`show interface brief`、`show ip interface brief`、`show vpc brief`，IOS XR 支援 `show ipv4 interface brief`。NX-OS 計數器與 XR 欄位格式未對照原廠範例輸出逐欄核對；WLC 與 Cisco Business 只判讀 log，不判讀 `show`。
+- 未核對的 mnemonic：NX-OS 的 OSPF / VPC syslog、Cisco Business 的 `PORTSTATUS` 與 I/W/E 以外的字母、IOS XR `AUTHEN_FAIL`。這些規則依 community 或命名慣例推定。
+- AireOS 事件沒有恢復配對：`DTLS_CLOSED_ERR` 之後即使 AP 已成功 join，仍顯示 `[FAIL]`，要用 `show ap summary` 確認現況。
+- NX-OS `ETHPORT IF_DOWN_*` 只把 admin down、initializing 判為 `[INFO]`，其他原因一律 `[FAIL]`；若是預期的維運動作（例如改設定造成的短暫 down）請告訴使用者可忽略。
+- 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。

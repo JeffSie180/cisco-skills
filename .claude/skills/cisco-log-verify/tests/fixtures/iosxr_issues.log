@@ -1,0 +1,6 @@
+! SAMPLE DATA (synthetic). Formats from the Cisco 8000 System Monitoring Command Reference (Logging Services).
+LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interface HundredGigE0/0/0/0, changed state to Down
+LC/0/4/CPU0:Jun 29 12:51:26.897 : ifmgr[142]: %PKT_INFRA-LINEPROTO-6-UPDOWN : Line protocol on Interface HundredGigE0/0/0/0, changed state to Down
+RP/0/RP0/CPU0:Jun 29 12:52:00.000 UTC: bgp[1052]: %ROUTING-BGP-5-ADJCHANGE : neighbor 10.1.1.2 Down - BGP Notification sent, hold time expired (VRF: default)
+LC/0/0/CPU0:Jan 6 23:01:38.938 EST: npu_drvr[278]: %PLATFORM-OFA-1-OOR_RED : NPU 3, Table nhgroup, Resource stage2_lb
+HundredGigE0/0/0/0             10.1.1.1        Down            Down     default

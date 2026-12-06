@@ -1,0 +1,7 @@
+! SAMPLE DATA (synthetic). Formats from the Cisco Business 350 / Catalyst 1300 CLI Guide (SYSLOG commands).
+01-Jan-2010 05:29:00 :%LINK-W-Down:  gi1/0/8
+01-Jan-2010 05:29:10 :%LINK-I-Up:  gi1/0/8
+01-Jan-2010 05:29:20 :%LINK-W-Down:  gi1/0/8
+01-Jan-2010 05:29:30 :%LINK-I-Up:  gi1/0/8
+01-Jan-2010 05:29:40 :%LINK-W-Down:  gi1/0/8
+01-Jan-2010 05:56:34 :%SSHD-E-ERROR: SSH error: bad sigbloblen 58 != SIGBLOB_LEN

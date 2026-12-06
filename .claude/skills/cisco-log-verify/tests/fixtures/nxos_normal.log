@@ -1,0 +1,19 @@
+! SAMPLE DATA (synthetic): healthy Nexus. Formats from Cisco Docs 221572, 217989, N9K 10.6(2)F reference.
+2024 Jan 21 06:00:00 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_ADMIN_DOWN: Interface Ethernet1/40 is down (Administratively down)
+2024 Jan 21 06:01:00 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/6 is down (Link failure)
+2024 Jan 21 06:01:05 N9K-C93180YC-FX %ETHPORT-5-IF_DOWN_INITIALIZING: Interface Ethernet1/6 is down (Initializing)
+2024 Jan 21 06:01:06 N9K-C93180YC-FX %ETHPORT-5-SPEED: Interface Ethernet1/6, operational speed changed to 10 Gbps
+2024 Jan 21 06:01:06 N9K-C93180YC-FX %ETHPORT-5-IF_UP: Interface Ethernet1/6 is up in mode trunk
+2024 Jan 21 06:01:06 N9K-C93180YC-FX %ETH_PORT_CHANNEL-5-PORT_UP: port-channel100: Ethernet1/6 is up
+2024 Jan 21 06:02:00 N9K-C93180YC-FX %PLATFORM-2-PS_OK: Power supply 2 ok (Serial number ABC12345678)
+2024 Jan 21 06:03:00 N9K-C93180YC-FX %OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.100.16.6 on Ethernet1/3 went FULL
+Ethernet1/1 is up
+Ethernet1/2 is down (Link not connected)
+vPC domain id                     : 1
+Peer status                       : peer adjacency formed ok
+vPC keep-alive status             : peer is alive
+Configuration consistency status  : success
+Per-vlan consistency status       : success
+Type-2 consistency status         : success
+1     Po100  up     1,5,10
+123   Po123         up     success     success               1,10
