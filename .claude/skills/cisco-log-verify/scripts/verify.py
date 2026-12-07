@@ -330,7 +330,7 @@ IF_NAME = re.compile(
     r"|(?:TwentyFiveGigE|FortyGigE|HundredGigE|FourHundredGigE)\d+(?:/\d+)*(?:\.\d+)?"
     r"|(?:Twe|Te|Tw|Fo|Hu|Gi|Fa|Ap|Po|Vl|Tu|Lo)\d+(?:/\d+)*(?:\.\d+)?"
     r"|Port-channel\d+(?:\.\d+)?|Vlan ?\d+|Tunnel\d+|Loopback\d+|Serial\d+(?:/\d+)*(?::\d+)?"
-    r"|(?:Dialer|Cellular|BDI|Virtual-Access|Multilink)\d+(?:/\d+)*(?:\.\d+)?"
+    r"|(?:Dialer|Cellular|BDI|BVI|Virtual-Access|Multilink)\d+(?:/\d+)*(?:\.\d+)?"
     # NX-OS, IOS XR, Cisco Business / Catalyst 1200/1300 forms
     r"|(?:Eth|port-channel|loopback|nve|mgmt|Bundle-Ether|TenGigE|MgmtEth|tunnel-te)\d+(?:/[\w]+)*(?:\.\d+)?"
     r"|(?:gi|te|fa|tw|Po)\d+(?:/\d+)*)\b")
@@ -436,7 +436,7 @@ def parse_text(line):
 
 # --- `show` output checks -------------------------------------------------------------
 
-SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down)(?: \(([^)]+)\))?, line protocol is (up|down|administratively down)(?: \(([^)]+)\))?")  # XR admin down repeats it
+SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down|reset)(?: \(([^)]+)\))?, line protocol is (up|down|administratively down)(?: \(([^)]+)\))?")  # XR admin down repeats it
 # NX-OS: "Ethernet1/14 is down (errDisabled)" / "Ethernet1/1 is up" (no ", line protocol is")
 NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \((.+)\))?\s*$")
 NX_INFO_REASONS = ("link not connected", "administratively down", "sfp not inserted", "xcvr not inserted")
@@ -461,7 +461,7 @@ CRC_LIKE = ("CRC", "input errors", "FCS-Err", "Align-Err", "Rcv-Err")
 ERR_COLS = {"Align-Err", "FCS-Err", "Xmit-Err", "Rcv-Err", "UnderSize", "OutDiscards", "Single-Col", "Multi-Col",
             "Late-Col", "Exces-Col", "Excess-Col", "Carri-Sen", "Runts", "Giants", "SQETest-Err", "Deferred-Tx",
             "IntMacTx-Er", "IntMacRx-Er", "Symbol-Err", "InDiscards", "Stomped-CRC"}
-IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(YES|NO)\s+(\S+)\s+(up|down|administratively down)\s+(up|down)\s*$")
+IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(YES|NO)\s+(\S+)\s+(up|down|administratively down|deleted)\s+(up|down)\s*$")
 # Address column is the neighbor IP (IPv4 OSPF) or the Interface ID (show ipv6 ospf neighbor).
 OSPF_NBR = re.compile(r"^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+([A-Z0-9]+)/\s*(\S*)\s+\S+\s+(\d+\.\d+\.\d+\.\d+|\d+)\s+(\S+)")
 BGP_ADDR = r"\*?(\d+\.\d+\.\d+\.\d+|[0-9a-fA-F:]+:[0-9a-fA-F:]*)"
@@ -470,8 +470,10 @@ BGP_COLS = r"\s+\d+\s+[\d.]+(?:\s+\d+){5}\s+\S+\s+(\S+(?: \([^)]*\))?)\s*$"
 BGP_SUM = re.compile(r"^" + BGP_ADDR + BGP_COLS)
 BGP_ADDR_ONLY = re.compile(r"^" + BGP_ADDR + r"$")  # long IPv6 neighbor: counters wrap to the next line
 BGP_WRAPPED = re.compile(r"^" + BGP_COLS[len(r"\s+"):])  # same columns, minus the address
+# suspended = IOS EtherChannel member not bundled; noOperMem = NX-OS port-channel with no operational member.
+# IOS stacks can print "connected:" / "notconnect:" (ntc-templates real output); the colon is dropped.
 STATUS_ROW = re.compile(r"^(\S+)\s(?:.*\s)?(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
-                        r"|sfpAbsent|xcvrAbsen\w*)\s+(\S+)\s+(\S+)\s+(\S+)")
+                        r"|sfpAbsent|xcvrAbsen\w*|suspended|noOperMem\w*):?\s+(\S+)\s+(\S+)\s+(\S+)")
 # NX-OS show interface brief (Nexus 5500 Interfaces CR samples): Ethernet / Port-channel rows, then mgmt0
 # ("Port VRF Status IP Address"), SVI ("Interface Secondary VLAN(Type) Status Reason") and loopback sections.
 NX_IF_BRIEF = re.compile(r"^((?:Eth|Po)\S+)\s+\S+\s+eth\s+\S+\s+(up|down)\s+(.+?)(?:\s{2,}|$)")
@@ -483,7 +485,8 @@ NX_MGMT_ROW = re.compile(r"^(mgmt\d+)\s+\S+\s+(up|down)\b")
 NX_SVI_ROW = re.compile(r"^(Vlan\d+)\s+\S+\s+(up|down)\s+(.*?)\s*$")
 NX_LO_ROW = re.compile(r"^(Lo\d+)\s+(up|down)\b")
 # NX-OS show interface status err-disabled: "Eth114/1/27  --  down  BPDUGuard errDisable" (N5500 Interfaces CR)
-NX_ERRDIS_ROW = re.compile(r"^(\S+)\s.*?\sdown\s+(\S.*?errDisable\S*)\s*$")
+# ntc-templates real output also has "Eth2  --  linkFlapErr  linkFlapErrDisabled" / "err-disabled  Error disabled"
+NX_ERRDIS_ROW = re.compile(r"^(\S+)\s.*?\s(?:down|\S*err\S*)\s+(\S.*?err\S*disable\S*|error disabled)\s*$", re.I)
 # NX-OS show ip interface brief "Vlan10 172.16.1.101 protocol-up/link-up/admin-up" (Doc 218333) and the
 # show ip interface header "Ethernet1/5, Interface status: protocol-down/link-down/admin-up, iod: 11," (N6K CR)
 NX_IP_BRIEF = re.compile(r"^(\S+?)(?:,\s+Interface status:|\s+\S+)\s+protocol-(up|down)/link-(up|down)/admin-(up|down)")
@@ -534,6 +537,9 @@ def parse_show(lines):
                                    ["show interfaces status err-disabled", "show errdisable recovery"], s, iface=current_if))
             elif st == "administratively down":
                 out.append(finding("L1", "info", "show interfaces", "介面被 shutdown（確認是否刻意）", [], s, iface=current_if))
+            elif st == "reset":
+                out.append(finding("L1", "issue", "show interfaces", "介面處於 reset 狀態（硬體/driver 正在重置或卡住）",
+                                   ["show logging | include {if}", "show interfaces {if}"], s, iface=current_if))
             elif "notconnect" in notes and current_if.lower().startswith(("port-channel", "po")):
                 out.append(finding("L2", "issue", "show interfaces", "Port-channel down：所有成員皆未連線",
                                    ["show etherchannel summary"], s, iface=current_if))
@@ -722,6 +728,8 @@ def parse_show(lines):
             ifn, ip, _, _, st, proto = m.groups()
             if st == "administratively down":
                 out.append(finding("L3", "info", "show ip interface brief", "介面 shutdown", [], s, iface=ifn))
+            elif st == "deleted":
+                out.append(finding("L3", "info", "show ip interface brief", "subinterface 已刪除（deleted）", [], s, iface=ifn))
             elif st == "down" and ip == "unassigned":
                 out.append(finding("L1", "info", "show ip interface brief", "down/down 且無 IP（多半是未使用的 port）", [], s, iface=ifn))
             elif st == "down" or proto == "down":
@@ -769,6 +777,10 @@ def parse_show(lines):
             if st in ("err-disabled", "errDisabled"):
                 out.append(finding("L2", "issue", "show interfaces status", "Port err-disabled",
                                    ["show interfaces status err-disabled", "show errdisable recovery"], s, iface=ifn))
+            elif st in ("suspended", "noOperMem", "noOperMembers"):
+                out.append(finding("L2", "issue", "show interfaces status",
+                                   "Port-channel 成員未 bundle（suspended）" if st == "suspended" else "Port-channel 沒有可用成員",
+                                   ["show etherchannel summary", "show port-channel summary"], s, iface=ifn))
             elif "half" in duplex:
                 out.append(finding("L1", "issue", "show interfaces status", "Duplex %s：確認是否 duplex mismatch" % duplex,
                                    ["show interfaces {if} | include duplex"], s, iface=ifn))

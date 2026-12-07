@@ -161,9 +161,11 @@ NX-OS 計數器與 IOS XR brief 改以原廠範例輸出（`tests/fixtures/doc_s
 
 NX-OS `show interface brief` 與 `show ip interface brief` 依 Nexus 5500 Interfaces / Nexus 6000 Unicast Routing command reference 與 Doc 218333 的範例核對：補上 mgmt0、SVI（`Administratively down` 為 INFO、其他原因為 FAIL）、loopback 區段，`show interface status err-disabled`（NX-OS 的 `down ... errDisable` 格式，原本無法解析），`show ip interface` 的 `Interface status:` 格式，以及子介面 `Configuration Incomplete`；N9K 10.x 的 brief 格式另依 N9K Fundamentals Configuration Guide 10.1 的範例確認可正確解析。
 
+真實設備輸出另以 [networktocode/ntc-templates](https://github.com/networktocode/ntc-templates)（Apache-2.0）的 Cisco IOS / NX-OS / IOS XR 測試資料（67 份 `show` 與 `show logging` 輸出，附人工解析的 `.yml`）比對：逐一核對每個介面 / neighbor 是否被判讀、up/down 是否與解析結果一致。up/down 判讀全部一致；補上漏判的 IOS `is reset`、`show interfaces status` 的 `suspended`（EtherChannel 成員未 bundle）、`noOperMem`（NX-OS port-channel 無可用成員）與堆疊交換器的 `connected:` 寫法、`show ip interface brief` 的 `deleted`、XR `BVI` 介面，以及 NX-OS `linkFlapErrDisabled` 格式的 err-disabled 表。未處理：MDS / FCoE 的 `fc`、`vfc` 介面，NX-OS brief 的 Tunnel / nve / mti / pw 區段，`show interface status` 的 SVI 列與 `channelDo` 狀態。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；除 `tests/fixtures/doc_show/` 的原廠範例輸出外，測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；repo 內的測試資料除 `tests/fixtures/doc_show/` 的原廠範例輸出外皆為合成資料，真實設備輸出只透過上述 ntc-templates 比對（67 份，未附在 repo 中），未涵蓋的指令與平台（例如 9800、Cisco Business）仍未以真實輸出驗證。
 
 ## 測試
 

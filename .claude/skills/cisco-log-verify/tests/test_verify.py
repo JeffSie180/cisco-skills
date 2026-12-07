@@ -502,6 +502,25 @@ r = verify.analyze(pc)
 assert time.time() - t0 < 5, "pcmember resolution is slow again: %.1f s" % (time.time() - t0)
 assert sum(f["status"] == "info" and f["object"] == "Ethernet1/1" for f in r["findings"]) == 418, verify.render(r)[:500]
 
+# Real-device lines that used to be missed, found by comparing against the parsed ground truth of
+# networktocode/ntc-templates (Apache-2.0) test data; short excerpts, interface names and descriptions changed.
+r = verify.analyze(
+    "GigabitEthernet0/0 is reset, line protocol is down (notconnect)\n"                       # IOS show interfaces
+    "Gi1/0/7   Trunk Example      suspended    trunk      a-full a-1000 1000BaseSX SFP\n"      # IOS status: LACP member
+    "Gi1/0/19  No Description     notconnect:    1         a-full  a-100 10/100/1000BaseTX\n"  # IOS stack, trailing colon
+    "Gi1/0/20  No Description     connected:     1         a-full  a-100 10/100/1000BaseTX\n"
+    "Po10          --                 noOperMem 1         auto    auto    --\n"              # NX-OS status
+    "Ethernet0/0.100            unassigned      YES NVRAM  deleted               down\n"      # IOS ip brief
+    "Eth2         --                 linkFlapErr        linkFlapErrDisabled\n"               # NX-OS status err-disabled
+    "Eth3         --                 err-disabled       Error disabled\n")
+got = {f["object"]: (f["status"], f["layer"]) for f in r["findings"]}
+assert got == {"GigabitEthernet0/0": ("issue", "L1"), "Gi1/0/7": ("issue", "L2"), "Gi1/0/19": ("info", "L1"),
+               "Gi1/0/20": ("ok", "L1"), "Po10": ("issue", "L2"), "Ethernet0/0.100": ("info", "L3"),
+               "Eth2": ("issue", "L2"), "Eth3": ("issue", "L2")}, verify.render(r)
+r = verify.analyze("Interface                      IP-Address      Status          Protocol Vrf-Name\n"
+                   "BVI10                          192.0.2.1       Up              Up       red\n")   # IOS XR BVI
+assert [(f["object"], f["status"]) for f in r["findings"]] == [("BVI10", "ok")], verify.render(r)
+
 # Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
 # verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
 # After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.
