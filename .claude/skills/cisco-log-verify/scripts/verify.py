@@ -46,7 +46,7 @@ def match_tag(line):
 # marked recovered when the last event of the same family/device/object is "ok"; link downs feed
 # the flap detector; a link "info" event is an admin shutdown.
 # Text regexes are searched only in the message after the %TAG (hostnames/VRF names never match).
-# Mnemonics marked (community) were checked only against Cisco Community posts, not the System Message Guide.
+# Mnemonics marked (community) were checked only against Cisco Community posts, not a System Message Guide.
 SYSLOG_RULES = [
     # L1
     # IOS / IOS XE / IOS XR (%PKT_INFRA-LINK-3-UPDOWN)
@@ -82,8 +82,13 @@ SYSLOG_RULES = [
     (r"ETHPORT|PORT", r"IF_DOWN", None, "L1", "issue", "實體 link down（原因見括號，如 Link failure）",
      ["show interface {if}", "show interface {if} transceiver details", "show logging logfile | include {if}"], "link"),
     (r"ETHPORT", r".*", None, "L1", "issue", "ETHPORT 事件", ["show interface {if}"]),
-    (r"ILPOWER", r"\w*DENY", None, "L1", "issue", "PoE 拒絕供電（功率預算不足或 PD 異常）(community)",
-     ["show power inline", "show power inline {if} detail"]),
+    # ILPOWER / EC / ETC: Catalyst SMG IOS 15.2(7)Ex (EC- prefix) and IOS XE 17.5.x (ETC- prefix)
+    (r"ILPOWER", r"\w*POWER_DENY|INVALID_IEEE_CLASS", None, "L1", "issue",
+     "PoE 拒絕供電（功率預算不足或 PD class 無效）", ["show power inline", "show power inline {if} detail"], "poe"),
+    (r"ILPOWER", r"POWER_GRANTED", None, "L1", "ok", "PoE 已供電", [], "poe"),
+    (r"ILPOWER", r"\w+_SPARE_PAIR|SINGLE_PAIRSET_FAULT|PD_POWER_DEMOTE|(POLICE|SENSE)_POWER_INVALID", None, "L1", "issue",
+     "PoE 供電錯誤（spare pair / pairset 故障、短路、PD 需求超過硬體上限）",
+     ["show power inline {if} detail", "show interfaces {if}"]),
     (r"ILPOWER", r".*", None, "L1", "issue", "PoE 供電異常或預算不足", ["show power inline"]),
     (r"SFF8472", r"THRESHOLD_VIOLATION", r"alarm|warning", "L1", "issue",
      "SFP DOM 超出門檻（光功率/溫度/電壓）：清潔接頭、檢查光纖與距離",
@@ -128,9 +133,15 @@ SYSLOG_RULES = [
      ["show mac address-table address <mac>", "show spanning-tree"]),
     (r"PORT_SECURITY", r".*", None, "L2", "issue", "Port-security 違規",
      ["show port-security interface {if}"]),
-    (r"(EC|ETC|LACP|PAGP)", r"CANNOT_BUNDLE|L3DONTBNDL|UNSUITABLE", None, "L2", "issue",
+    (r"(EC|ETC)", r"COMPATIBLE", None, "L2", "ok", "介面與 port-channel 成員參數相容", []),
+    (r"(EC|ETC)", r"PORTDOWN|STAYDOWN", None, "L2", "info", "Port-channel 被 shutdown，成員隨之 down（確認是否刻意）", []),
+    (r"(EC|ETC)", r"MINLINKS_MET", None, "L2", "ok", "Port-channel 成員數達 min-links，恢復 up", [], "minlinks"),
+    (r"(EC|ETC)", r"(VSS_)?MINLINKS_NOTMET", None, "L2", "issue", "Port-channel 成員數不足 min-links 而 down",
+     ["show etherchannel summary", "show etherchannel detail"], "minlinks"),
+    (r"(EC|ETC|LACP|PAGP)", r"CANNOT_BUNDLE|L3DONTBNDL|DONTBNDL|UNSUITABLE|ERRPROT|NOPAGP|NOLACP|CANNOT_ALLOCATE",
+     None, "L2", "issue",
      "EtherChannel 成員無法加入 bundle（兩端參數或協定不一致）", ["show etherchannel summary", "show etherchannel detail"]),
-    (r"(EC|ETC|LACP|PAGP)", r"UNBUNDLE", None, "L2", "issue", "EtherChannel 成員離開 bundle (community)",
+    (r"(EC|ETC|LACP|PAGP)", r"UNBUNDLE", None, "L2", "issue", "EtherChannel 成員離開 bundle",
      ["show etherchannel summary", "show interfaces {if}"], "pcmember"),
     (r"(EC|ETC|LACP|PAGP)", r"BUNDLE", None, "L2", "ok", "EtherChannel 成員加入 bundle", [], "pcmember"),
     (r"(EC|ETC|LACP|PAGP)", r".*", None, "L2", "issue", "EtherChannel 成員異常或設定不一致",
@@ -264,7 +275,12 @@ SYSLOG_RULES = [
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"LOGIN", r"AUTHEN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show users", "show aaa user-group", "show logging | include AUTHEN_FAILED"]),
-    (r"(?:IP_)?NTP", r"\w*(SYNC_LOSS|UNREACH|UNSYNC)", None, "L7", "issue", "NTP 失去同步或 peer 不可達 (community)",
+    # NTP: IOS XE 17.5.x SMG (PEERUNREACH/PEERREACH/UNSYNC/PEERSYNC); SYNC_LOSS is from Cisco Community only
+    (r"NTP", r"PEERUNREACH", None, "L7", "issue", "NTP peer 不可達", ["show ntp associations detail"], "ntppeer"),
+    (r"NTP", r"PEERREACH", None, "L7", "ok", "NTP peer 恢復可達", [], "ntppeer"),
+    (r"NTP", r"UNSYNC", None, "L7", "issue", "NTP 失去同步", ["show ntp associations", "show ntp status"], "ntpsync"),
+    (r"NTP", r"PEERSYNC", None, "L7", "ok", "NTP 已同步到 peer", [], "ntpsync"),
+    (r"(?:IP_)?NTP", r"\w*SYNC_LOSS", None, "L7", "issue", "NTP 失去同步 (community)",
      ["show ntp associations", "show ntp status"]),
     (r"(?:IP_)?NTP", r".*", None, "L7", "issue", "NTP 同步問題", ["show ntp associations", "show ntp status"]),
     (r"DHCPD", r".*", None, "L7", "issue", "DHCP server 衝突或異常",
@@ -365,6 +381,11 @@ def _object(pair, msg, iface):
     if pair in ("vpc", "peervpc", "vpcintf"):
         vm = re.search(r"\bvPC (\d+)", msg, re.I)
         return "vPC " + vm.group(1) if vm else ""
+    if pair == "ntppeer":
+        pm = re.search(r"Peer ([0-9A-Fa-f.:]+[0-9A-Fa-f])", msg)
+        return pm.group(1) if pm else "ntp"
+    if pair == "ntpsync":
+        return "ntp sync"
     if pair == "pcmember":
         members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
         return members[0] if members else iface

@@ -127,9 +127,11 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 IOS XR 的 `ROUTING-OSPF` / `ROUTING-BGP` / `SECURITY-LOGIN` / `SECURITY-SSHD`，以及 Cisco Business 的字母 severity，也已找到原廠出處；XR 登入失敗的實際 mnemonic 為 `AUTHEN_FAILED`，並補上 SSH 登入失敗規則。
 
+IOS / IOS XE 的 ILPOWER、EtherChannel、NTP 依 Catalyst System Message Guide（IOS 15.2(7)Ex 與 IOS XE 17.5.x）核對，修正了多個 severity 5 的失敗訊息（PoE class 無效、spare pair 錯誤、min-links 不足、EtherChannel 協定不符）原本只判 `[INFO]` 的問題，並補上 PoE / min-links / NTP 的恢復配對。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
@@ -152,6 +154,8 @@ python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
+- [System Message Guide for Cisco Catalyst Series Switches, IOS XE 17.5.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/17_xe/syslogs/17-5-x/b-system-message-guide-17-5-x.html)（ILPOWER、ETC、NTP）
+- [System Message Guide for Cisco Catalyst Series Switches, IOS 15.2(7)Ex (xlsx)](https://www.cisco.com/c/dam/en/us/td/docs/switches/lan/sys_messages/15-2e/system_error_messages_15_2_7Ex.xlsx)（ILPOWER、EC）
 - [System Message Guide for Cisco IOS XE 17.15.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/17_xe/syslogs/17-15-x/b-system-message-guide-17-15-x.html)（AP_JOIN_DISJOIN）
 - [Upgrade Non-Homogeneous EWC Networks (Doc 221705)](https://www.cisco.com/c/en/us/support/docs/wireless/embedded-wireless-controller-on-catalyst-access-points/221705-upgrade-aps-in-non-homogeneous-ewc-netwo.html)（AP_JOIN_DISJOIN 範例）
 - [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)

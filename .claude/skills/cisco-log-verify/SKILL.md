@@ -29,7 +29,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    - `[FAIL]` 異常、`[ OK ]` 正常、`[RCVD]` 先 down 後已恢復、`[INFO]` 參考（例如 admin down）。
    - `sev=N`：syslog severity 0–7，數字越小越嚴重（0 emergency … 7 debugging，依 Cisco System Message Guide）。
    - `flap-detector`：同一台設備的同一介面在輸入中 down ≥ 3 次，判定 flapping。
-   - 恢復配對：同一台設備（依 syslog 前綴的 hostname / IP 區分）、同一物件的同類事件先 down 後 up 標成 `[RCVD]`。類別有 link（含 NX-OS `ETHPORT`、IOS XR `PKT_INFRA-LINK`、Cisco Business `%LINK-W-Down`）、line protocol、OSPF、EIGRP、BGP、AP join（依 AP MAC：9800 `Disjoined` → `Joined`；AireOS `%CAPWAP` / `%LWAPP` 錯誤或 join 失敗文字 → `Join Response sent`）、port-channel 成員、vPC（peer-keepalive receive / send 分開、peer-link、各 vPC 編號、peer vPC、global / 介面 / per-VLAN consistency、orphan port）。Port-channel 成員的 `PORT_DOWN` 若同一成員最近的 link 事件是 admin shutdown，判為 `[INFO]`。
+   - 恢復配對：同一台設備（依 syslog 前綴的 hostname / IP 區分）、同一物件的同類事件先 down 後 up 標成 `[RCVD]`。類別有 link（含 NX-OS `ETHPORT`、IOS XR `PKT_INFRA-LINK`、Cisco Business `%LINK-W-Down`）、line protocol、OSPF、EIGRP、BGP、AP join（依 AP MAC：9800 `Disjoined` → `Joined`；AireOS `%CAPWAP` / `%LWAPP` 錯誤或 join 失敗文字 → `Join Response sent`）、port-channel 成員、vPC（peer-keepalive receive / send 分開、peer-link、各 vPC 編號、peer vPC、global / 介面 / per-VLAN consistency、orphan port）、PoE（`POWER_DENY` / `INVALID_IEEE_CLASS` → `POWER_GRANTED`，依介面）、port-channel min-links（`MINLINKS_NOTMET` → `MINLINKS_MET`）、NTP（`PEERUNREACH` → `PEERREACH` 依 peer IP；`UNSYNC` → `PEERSYNC`）。Port-channel 成員的 `PORT_DOWN` 若同一成員最近的 link 事件是 admin shutdown，判為 `[INFO]`。
    - `topo-detector`：STP topology change 單筆為 `[INFO]`；同一台設備的同一介面（訊息沒帶介面時以整台設備計）≥ 3 次才判 `[FAIL]`。
    - `client-auth`：9800 的 `%DOT1X-5-FAIL` / `%SESSION_MGR-5-FAIL` 單筆只是 `[INFO]`；同一台設備 ≥ 10 筆才判為 `[FAIL]`（系統性問題，如 RADIUS 不可達）。
    - `text-match`：AireOS 沒有 `%` tag 的純文字訊息（如 `Regulatory Domain Mismatch`、`AP Authorization failure`）。
@@ -46,7 +46,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - NX-OS 的 VPC 規則依 N9K System Messages Reference 10.6(2)F，OSPF 依 N9K Routing Messages Reference 10.5(2)F；原廠文件只有訊息範本（`[chars]`），測試用的完整訊息是依範本填入的合成資料。未收錄的 VPC 訊息 severity 0–4 判 `[FAIL]`、5 以上判 `[INFO]`。
 - 9800 `AP_JOIN_DISJOIN`：mnemonic 與 severity 依 IOS XE 17.15 System Message Guide，`Disjoined <reason>` 格式依 Doc 221705；`Joined` 的 syslog 字樣只有 Cisco Community 佐證。`Disjoined Image Download Success` 判 `[INFO]`，`Image Download Failed` 判 `[FAIL]`。
 - IOS XR：`ROUTING-OSPF-5-ADJCHG` 依 Cisco Expo IOS XR Troubleshooting 簡報、`ROUTING-BGP-5-ADJCHANGE` / `ADJCHANGE_DETAIL` 依 XR BGP command reference 與 IOS XR Deployment Best Practices、`SECURITY-LOGIN-4-AUTHEN_FAILED` 與 `SECURITY-SSHD-4-INFO_FAILURE` 依 ASR 9000 System Security Configuration Guide 24.x。Cisco Business 字母 severity 依 Catalyst 1300 Administration Guide（首字母，Emergency 為 F）。
-- 規則表中標 `(community)` 的 IOS / IOS XE mnemonic（ILPOWER DENY、EtherChannel UNBUNDLE、NTP）仍只有 community 佐證。
+- IOS / IOS XE 的 ILPOWER、EtherChannel、NTP 依 Catalyst System Message Guide：IOS 15.2(7)Ex 用 `EC-` 前綴，IOS XE 17.5.x 用 `ETC-`，訊息文字相同；NTP 依 17.5.x。`ILPOWER_POWER_DENY`、`INVALID_IEEE_CLASS`、spare pair / pairset 錯誤、`MINLINKS_NOTMET`、`DONTBNDL`、`ERRPROT` 雖為 severity 5 仍判 `[FAIL]`；`PORTDOWN` / `STAYDOWN`（port-channel 被 shutdown）判 `[INFO]`。`NTP SYNC_LOSS` 只有 community 佐證。
 - AireOS 的恢復配對只認 `Join Response sent`（需開 `debug capwap events` 或在 msglog 中出現）；沒有這行時，AP 已恢復也會顯示 `[FAIL]`，要用 `show ap summary` 確認現況。
 - NX-OS `ETHPORT IF_DOWN_*`：admin down、initializing、設定變更、升級、模組移除等維運原因判為 `[INFO]`，其他原因（如 Link failure、HW failure）判為 `[FAIL]`。
 - OSPF 只有轉到 DOWN 才判 `[FAIL]`；INIT / 2WAY / EXSTART 等中間狀態是 `[INFO]`，卡住與否要看 `show ip ospf neighbor`。

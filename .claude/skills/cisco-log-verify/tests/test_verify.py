@@ -329,6 +329,45 @@ for letter, sev in zip("FACEWNID", range(8)):
     assert f["severity"] == sev and f["source"] == "%%TEST-%s-Probe" % letter, (letter, f)
 assert verify.analyze("01-Jan-2010 05:29:46 :%INIT-I-InitCompleted: Initialization task is completed")["verdict"] != "ISSUES FOUND"
 
+# IOS / IOS XE ILPOWER, EtherChannel and NTP, message text from the Catalyst System Message Guide IOS 15.2(7)Ex
+# (EC- prefix) and IOS XE 17.5.x (ETC- prefix, NTP). Doc wording with [chars]/[dec] filled in; values synthetic.
+def ios(*msgs):
+    return "\n".join("Dec  7 10:00:%02d: %s" % (i, m) for i, m in enumerate(msgs))
+DENY = "%ILPOWER-5-ILPOWER_POWER_DENY: Interface Gi1/0/3: inline power denied. Reason: insufficient power"
+GRANTED = "%ILPOWER-5-POWER_GRANTED: Interface Gi1/0/3: Power granted"
+NOTMET = "%ETC-5-MINLINKS_NOTMET: Port-channel Po1 is down bundled ports 1 doesn't meet min-links"
+UNREACH = "%NTP-4-PEERUNREACH: Peer 10.1.1.1 is unreachable"
+IOS_DOC = [
+    ("poe deny", ios(DENY), "ISSUES FOUND"),
+    ("poe deny then granted", ios(DENY, GRANTED), "HEALTHY"),
+    ("poe deny, other port granted", ios(DENY, GRANTED.replace("1/0/3", "1/0/4")), "ISSUES FOUND"),
+    ("poe invalid class", ios("%ILPOWER-5-INVALID_IEEE_CLASS: Interface Gi1/0/3: has detected invalid IEEE class: 7 device. Power denied"), "ISSUES FOUND"),
+    ("poe spare pair short", ios("%ILPOWER-5-DET_SHORT_SPARE_PAIR: Interface Gi1/0/3: spare pair short detected"), "ISSUES FOUND"),
+    ("poe routine", ios("%ILPOWER-7-DETECT: Interface Gi1/0/3: Power Device detected: IEEE PD", GRANTED,
+                        "%ILPOWER-5-IEEE_DISCONNECT: Interface Gi1/0/3: PD removed"), "HEALTHY"),
+    ("ec unbundle (IOS)", ios("%EC-5-UNBUNDLE: Interface Gi1/0/1 left the port-channel Port-channel1"), "ISSUES FOUND"),
+    ("etc unbundle then bundle (XE)", ios("%ETC-5-UNBUNDLE: Interface Gi1/0/1 left the port-channel Port-channel1",
+                                          "%ETC-5-BUNDLE: Interface Gi1/0/1 joined port-channel Port-channel1"), "HEALTHY"),
+    ("ec dontbndl", ios("%EC-5-DONTBNDL: Gi1/0/1 suspended: incompatible remote port with Gi1/0/2"), "ISSUES FOUND"),
+    ("ec protocol mismatch", ios("%EC-5-ERRPROT: Channel protocol mismatch for interface Gi1/0/1 in group 1: "
+                                 "the interface can not be added to the channel group"), "ISSUES FOUND"),
+    ("min-links not met", ios(NOTMET), "ISSUES FOUND"),
+    ("min-links met again", ios(NOTMET, "%ETC-5-MINLINKS_MET: Port-channel Po1 is up as its bundled ports 2 meets min-links"), "HEALTHY"),
+    ("port-channel admin down", ios("%EC-5-PORTDOWN: Shutting down Gi1/0/2 as its port-channel is admin-down"), "HEALTHY"),
+    ("ec compatible", ios("%EC-5-COMPATIBLE: Gi1/0/1 is compatible with port-channel members"), "HEALTHY"),
+    ("ntp peer unreachable", ios(UNREACH), "ISSUES FOUND"),
+    ("ntp peer reachable again", ios(UNREACH, "%NTP-6-PEERREACH: Peer 10.1.1.1 is reachable"), "HEALTHY"),
+    ("ntp other peer reachable", ios(UNREACH, "%NTP-6-PEERREACH: Peer 10.1.1.2 is reachable"), "ISSUES FOUND"),
+    ("ntp unsync then peersync", ios("%NTP-4-UNSYNC: NTP sync is lost", "%NTP-5-PEERSYNC: NTP synced to peer 10.1.1.1"), "HEALTHY"),
+    ("ntp unsync", ios("%NTP-4-UNSYNC: NTP sync is lost"), "ISSUES FOUND"),
+    ("ntp restart", ios("%NTP-6-RESTART: NTP process starts"), "HEALTHY"),
+]
+for name, text, want in IOS_DOC:
+    got = verify.analyze(text)
+    assert got["verdict"] == want, (name, want, verify.render(got))
+assert issues(verify.analyze(ios(UNREACH)))[0]["object"] == "10.1.1.1"
+assert "(community)" not in "".join(f["cause"] for f in verify.analyze(ios(DENY, NOTMET, UNREACH))["findings"])
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
