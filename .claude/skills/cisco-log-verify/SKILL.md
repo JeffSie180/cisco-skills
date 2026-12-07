@@ -67,7 +67,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
-- `sanitize.py` 依情境（`hostname`、prompt、`Device ID:`、syslog 前綴、`username`、`description` 等）找出名稱，再在全文替換；沒出現在這些情境的名稱（例如只出現在檔名、banner、WLC policy profile 名稱、`show interfaces status` 被截斷的 Name 欄）不會被換掉，`admin`、`cisco`、`public` 等通用字只在情境中替換。分享前仍要自己瀏覽一次輸出。
+- `sanitize.py` 依情境（`hostname`、prompt、`Device ID:`、syslog 前綴、`username`、`description` 等）找出名稱，再在全文替換；沒出現在這些情境的名稱（例如只出現在檔名、WLC policy profile 名稱、`show interfaces status` 被截斷的 Name 欄）不會被換掉；`banner` 的內文整段換成 `<removed>`。`admin`、`cisco`、`public` 等通用字只在情境中替換。分享前仍要自己瀏覽一次輸出。
 
 ## 測試
 

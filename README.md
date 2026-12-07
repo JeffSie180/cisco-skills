@@ -97,7 +97,7 @@ python3 .claude/skills/cisco-log-verify/scripts/sanitize.py show_tech.txt -o cle
 - interface 名稱、syslog tag、時間戳、計數器、VLAN 不變，`verify.py` 判讀結果與原檔相同。
 - `--map` 寫出真值→假值對照表（含真實資料，只留在本機），不加就不寫；stderr 印出各類型替換數量。不給檔案時讀 stdin。
 
-限制：只替換在已知情境（`hostname`、prompt、`Device ID:`、`username`、`description` 等）出現過的名稱；檔名、banner、被截斷的 `show interfaces status` Name 欄等仍可能留有真實名稱，分享前請自己看一次。
+限制：只替換在已知情境（`hostname`、prompt、`Device ID:`、`username`、`description` 等）出現過的名稱；檔名、被截斷的 `show interfaces status` Name 欄等仍可能留有真實名稱（`banner` 內文會整段移除），分享前請自己看一次。
 
 ## 驗證方式
 
