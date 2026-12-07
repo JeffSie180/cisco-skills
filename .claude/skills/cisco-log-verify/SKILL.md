@@ -14,10 +14,10 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    | OS | 指令 |
    |---|---|
    | IOS / IOS XE | `terminal length 0`、`show logging`、`show interfaces`、`show ip interface brief`、`show interfaces status`、`show ip ospf neighbor`、`show ip bgp summary`、`show aaa servers` |
-   | NX-OS | `terminal length 0`、`show logging logfile`、`show interface`、`show interface brief`、`show ip interface brief vrf all`、`show vpc brief` |
+   | NX-OS | `terminal length 0`、`show logging logfile`、`show interface`、`show interface counters errors`、`show interface brief`、`show ip interface brief vrf all`、`show vpc brief` |
    | 9800 WLC | `terminal length 0`、`show logging`、`show logging \| include AP Event:` |
    | AireOS WLC | `config paging disable`、`show msglog`、`show traplog` |
-   | IOS XR | `terminal length 0`、`show logging`、`show ipv4 interface brief` |
+   | IOS XR | `terminal length 0`、`show logging`、`show ipv4 interface brief`、`show ipv6 interface brief` |
    | Cisco Business | `terminal datadump`、`show logging`、`show logging file` |
 2. **存檔再執行**：把輸入寫到 scratchpad 的暫存檔，然後執行（Python 3.9+，只用 stdlib）：
    ```bash
@@ -42,7 +42,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 
 - 只看到使用者貼的內容。沒有 `show logging` 的時間範圍資訊時，無法判斷事件是否仍在發生。
 - 計數器是累計值：非零不代表現在仍在發生，要 `clear counters` 後比較。
-- `show` parser 以 IOS / IOS XE 為主；NX-OS 支援 `show interface`、`show interface brief`、`show ip interface brief`、`show vpc brief`，IOS XR 支援 `show ipv4 interface brief`。NX-OS 計數器與 XR 欄位格式未對照原廠範例輸出逐欄核對；WLC 與 Cisco Business 只判讀 log，不判讀 `show`。
+- `show` parser 以 IOS / IOS XE 為主；NX-OS 支援 `show interface`、`show interface counters errors`、`show interface brief`、`show ip interface brief`、`show vpc brief`，IOS XR 支援 `show ipv4` / `ipv6 interface brief`（有無 `Vrf-Name` 欄皆可）。NX-OS `show interface` 計數器與 `counters errors` 表依 Doc 216239 的原廠輸出核對；`Stomped CRC` 等於 CRC 時，CRC / FCS-Err 改判 `[INFO]`，另列一筆 Stomped CRC `[FAIL]` 指向上游設備。XR brief 依 Cisco 8000 System Management Command Reference、IPv4 ACL 設定指南與 IP Addresses Command Reference 的範例核對。NX-OS `show interface brief` 與 `show ip interface brief` 欄位仍未對照原廠範例。WLC 與 Cisco Business 只判讀 log，不判讀 `show`。
 - NX-OS 的 VPC 規則依 N9K System Messages Reference 10.6(2)F，OSPF 依 N9K Routing Messages Reference 10.5(2)F；原廠文件只有訊息範本（`[chars]`），測試用的完整訊息是依範本填入的合成資料。未收錄的 VPC 訊息 severity 0–4 判 `[FAIL]`、5 以上判 `[INFO]`。
 - 9800 `AP_JOIN_DISJOIN`：mnemonic 與 severity 依 IOS XE 17.15 System Message Guide，`Disjoined <reason>` 格式依 Doc 221705 / 226195，另有 `CAPWAP DTLS session closed for AP, cause: ...` 格式（FN63942，沒有 `Mac:`，無法配對恢復）。`Joined` 在原廠文件只出現在 `show wireless stats ap history` 的 Event 欄位，syslog 字樣只有 Cisco Community 佐證（查閱 Doc 218396、221056、226085、226195、FN63942 皆無 Joined syslog 範例）。`Disjoined Image Download Success` 判 `[INFO]`，`Image Download Failed` 判 `[FAIL]`。
 - IOS XR：`ROUTING-OSPF-5-ADJCHG` 依 Cisco Expo IOS XR Troubleshooting 簡報、`ROUTING-BGP-5-ADJCHANGE` / `ADJCHANGE_DETAIL` 依 XR BGP command reference 與 IOS XR Deployment Best Practices、`SECURITY-LOGIN-4-AUTHEN_FAILED` 與 `SECURITY-SSHD-4-INFO_FAILURE` 依 ASR 9000 System Security Configuration Guide 24.x。Cisco Business 字母 severity 依 Catalyst 1300 Administration Guide（首字母，Emergency 為 F）。

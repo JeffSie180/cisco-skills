@@ -339,6 +339,11 @@ TOPO_THRESHOLD = 3  # >= N STP topology changes on one interface (or one device 
 CLIENT_FAIL_THRESHOLD = 10  # >= N distinct clients failing 802.1X/MAB on one device = systemic, not one bad client
 
 
+def _short_if(name):
+    """Ethernet1/1 and Eth1/1 are the same port in show interface vs counters tables."""
+    return re.sub(r"^Eth(?:ernet)?", "Eth", name or "", flags=re.I)
+
+
 def _iface(text):
     m = IF_NAME.search(text)
     return m.group(1) if m else ""
@@ -434,13 +439,25 @@ NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \((.+)\))?\s*$")
 NX_INFO_REASONS = ("link not connected", "administratively down", "sfp not inserted", "xcvr not inserted")
 COUNTER_RES = [
     (re.compile(r"(\d+) input errors, (\d+) CRC"), ("input errors", "CRC")),
-    # shortcut: NX-OS counter layout from typical `show interface` output, not from a fetched doc page
+    # NX-OS `show interface` RX/TX block (N9K Doc 216239 sample output)
     (re.compile(r"(\d+) runts\s+(\d+) giants\s+(\d+) CRC\b"), ("runts", "giants", "CRC")),
     (re.compile(r"(\d+) input error\b"), ("input errors",)),
+    (re.compile(r"(\d+) input discard\b"), ("input discard",)),
+    (re.compile(r"(\d+) output errors?\b"), ("output errors",)),
+    (re.compile(r"(\d+) output discard\b"), ("output discard",)),
     (re.compile(r"(\d+) runts, (\d+) giants"), ("runts", "giants")),
     (re.compile(r"(\d+) late collision"), ("late collision",)),
     (re.compile(r"Total output drops: (\d+)"), ("output drops",)),
 ]
+# NX-OS "N Stomped CRC" (10.2(1)+): frames already corrupted upstream and forwarded cut-through (Doc 216239)
+STOMPED = re.compile(r"^(\d+) Stomped CRC\b")
+# `show interface(s) counters errors` tables (NX-OS Doc 216239; IOS uses the same column names)
+ERR_TABLE_HDR = re.compile(r"^Port\s+((?:[A-Za-z][\w-]*\s*)+)$")
+ERR_TABLE_ROW = re.compile(r"^(\S+)((?:\s+\d+)+)\s*$")
+CRC_LIKE = ("CRC", "input errors", "FCS-Err", "Align-Err", "Rcv-Err")
+ERR_COLS = {"Align-Err", "FCS-Err", "Xmit-Err", "Rcv-Err", "UnderSize", "OutDiscards", "Single-Col", "Multi-Col",
+            "Late-Col", "Exces-Col", "Excess-Col", "Carri-Sen", "Runts", "Giants", "SQETest-Err", "Deferred-Tx",
+            "IntMacTx-Er", "IntMacRx-Er", "Symbol-Err", "InDiscards", "Stomped-CRC"}
 IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(YES|NO)\s+(\S+)\s+(up|down|administratively down)\s+(up|down)\s*$")
 # Address column is the neighbor IP (IPv4 OSPF) or the Interface ID (show ipv6 ospf neighbor).
 OSPF_NBR = re.compile(r"^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+([A-Z0-9]+)/\s*(\S*)\s+\S+\s+(\d+\.\d+\.\d+\.\d+|\d+)\s+(\S+)")
@@ -452,10 +469,13 @@ BGP_ADDR_ONLY = re.compile(r"^" + BGP_ADDR + r"$")  # long IPv6 neighbor: counte
 BGP_WRAPPED = re.compile(r"^" + BGP_COLS[len(r"\s+"):])  # same columns, minus the address
 STATUS_ROW = re.compile(r"^(\S+)\s.*?\b(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
                         r"|sfpAbsent|xcvrAbsen\w*)\s+(\S+)\s+(\S+)\s+(\S+)")
-# shortcut: NX-OS / IOS XR brief layouts are from typical output, not from a fetched doc page.
+# shortcut: NX-OS brief layouts are from typical output, not from a fetched doc page.
 NX_IF_BRIEF = re.compile(r"^((?:Eth|Po)\S+)\s+\S+\s+eth\s+\S+\s+(up|down)\s+(.+?)(?:\s{2,}|$)")
 NX_IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+protocol-(up|down)/link-(up|down)/admin-(up|down)")
-XR_IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+(Up|Down|Shutdown)\s+(Up|Down)\s+(\S+)\s*$")
+# IOS XR show ipv4/ipv6 interface brief: Vrf-Name column is optional (Cisco 8000 System Management CR has 4 columns,
+# the IPv4 ACL config guide 5); the ACL guide writes "HundredGigE 0/0/0/0" with a space.
+XR_IP_BRIEF = re.compile(r"^([A-Za-z][A-Za-z-]*) ?(\d\S*)\s+(\S+)\s+(Up|Down|Shutdown)\s+(Up|Down)(?:\s+\S+)?\s*$")
+XR_BRIEF_HDR = re.compile(r"^Interface\s+IP(?:v6)?-Address\s+Status\s+Protocol\b")  # IOS has "OK? Method" between
 # NX-OS `show vpc brief` (Doc 217989)
 VPC_KV = re.compile(r"^(Peer status|vPC keep-alive status|Configuration consistency status|Per-vlan consistency status"
                     r"|Type-2 consistency status)\s*:\s*(.+?)\s*$")
@@ -470,6 +490,9 @@ def parse_show(lines):
     out = []
     current_if = ""
     bgp_pending = ""
+    err_cols = []
+    brief_src = "show ipv4 interface brief"
+    stomped, crc_found = {}, []  # iface -> stomped count; (finding, counter, value) to re-check after the loop
     for raw in lines:
         line = raw.rstrip()
         s = line.strip()
@@ -523,16 +546,41 @@ def parse_show(lines):
             continue
         if re.match(r"^\S+ is \S", s) and IF_NAME.match(s):
             current_if = ""  # unrecognized header (e.g. "is deleted"): stop attributing counters
+        m = ERR_TABLE_HDR.match(s)
+        if m:
+            cols = m.group(1).split()
+            err_cols = cols if set(cols) <= ERR_COLS else []  # `show interfaces counters` (InOctets...) is not errors
+            continue
+        m = ERR_TABLE_ROW.match(s)
+        if m and err_cols and IF_NAME.match(m.group(1)):
+            vals = m.group(2).split()
+            if len(vals) == len(err_cols):
+                for name, val in zip(err_cols, vals):
+                    if name == "Stomped-CRC":
+                        stomped[_short_if(m.group(1))] = int(val)
+                    elif int(val) > 0:
+                        f = finding("L1/QoS" if "Discard" in name else "L1", "issue", "show interface counters errors",
+                                    "%s = %s（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）" % (name, val),
+                                    ["show interface {if}", "show interface {if} transceiver details"], s, iface=m.group(1))
+                        out.append(f)
+                        crc_found.append((f, name, int(val)))
+                continue
+        m = STOMPED.match(s)
+        if m and current_if:
+            stomped[_short_if(current_if)] = int(m.group(1))
+            continue
         for rx, names in COUNTER_RES:
             cm = rx.search(s)
             if cm:
                 for name, val in zip(names, cm.groups()):
                     if int(val) > 0:
-                        layer = "L1" if name != "output drops" else "L1/QoS"
-                        out.append(finding(layer, "issue", "show interfaces counters",
-                                           "%s = %s（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）" % (name, val),
-                                           ["show interfaces {if} counters errors", "show interfaces {if} | include duplex"],
-                                           s, iface=current_if))
+                        layer = "L1/QoS" if name in ("output drops", "input discard", "output discard") else "L1"
+                        f = finding(layer, "issue", "show interfaces counters",
+                                    "%s = %s（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）" % (name, val),
+                                    ["show interfaces {if} counters errors", "show interfaces {if} | include duplex"],
+                                    s, iface=current_if)
+                        out.append(f)
+                        crc_found.append((f, name, int(val)))
         if DUPLEX_HALF.search(s) and current_if:
             out.append(finding("L1", "issue", "show interfaces", "Half-duplex：確認是否 duplex mismatch",
                                ["show interfaces {if} | include duplex"], s, iface=current_if))
@@ -564,19 +612,22 @@ def parse_show(lines):
             else:
                 out.append(finding("L3", "ok", "show ip interface brief", "up", [], s, iface=ifn))
             continue
+        if XR_BRIEF_HDR.match(s):
+            brief_src = "show ipv6 interface brief" if "IPv6" in s else "show ipv4 interface brief"
+            continue
         m = XR_IP_BRIEF.match(s)
-        if m and IF_NAME.match(m.group(1)):
-            ifn, ip, st, proto, _ = m.groups()
+        if m and IF_NAME.match(m.group(1) + m.group(2)):
+            ifn, ip, st, proto = m.group(1) + m.group(2), m.group(3), m.group(4), m.group(5)
+            src = "show ipv6 interface brief" if ":" in ip else brief_src
             if st == "Shutdown":
-                out.append(finding("L3", "info", "show ipv4 interface brief", "Shutdown", [], s, iface=ifn))
+                out.append(finding("L3", "info", src, "Shutdown", [], s, iface=ifn))
             elif st == "Down" and ip == "unassigned":
-                out.append(finding("L1", "info", "show ipv4 interface brief", "Down 且無 IP（多半未使用）", [], s, iface=ifn))
+                out.append(finding("L1", "info", src, "Down 且無 IP（多半未使用）", [], s, iface=ifn))
             elif st == "Down" or proto == "Down":
                 lay = "L1" if st == "Down" else "L2"
-                out.append(finding(lay, "issue", "show ipv4 interface brief", "%s/%s" % (st, proto),
-                                   ["show interfaces {if}"], s, iface=ifn))
+                out.append(finding(lay, "issue", src, "%s/%s" % (st, proto), ["show interfaces {if}"], s, iface=ifn))
             else:
-                out.append(finding("L3", "ok", "show ipv4 interface brief", "Up/Up", [], s, iface=ifn))
+                out.append(finding("L3", "ok", src, "Up/Up", [], s, iface=ifn))
             continue
         m = VPC_KV.match(s)
         if m:
@@ -671,6 +722,17 @@ def parse_show(lines):
             out.append(finding("L7", "issue", "show aaa servers", "AAA server DEAD", ["show aaa servers"], s))
         elif re.search(r"State: current UP", s):
             out.append(finding("L7", "ok", "show aaa servers", "AAA server UP", [], s))
+    for f, name, val in crc_found:  # CRC fully explained by stomped CRC: the bad frames came from upstream
+        n = stomped.get(_short_if(f["interface"]), 0)
+        if name in CRC_LIKE and 0 < val <= n:
+            f["status"], f["next"] = "info", []
+            f["cause"] = "%s = %d，全部為 Stomped CRC（上游已損壞、cut-through 轉送進來），本 port 的線材/SFP 不是原因" % (name, val)
+    for ifn, n in stomped.items():
+        if n:
+            out.append(finding("L1", "issue", "Stomped CRC",
+                               "Stomped CRC = %d：CRC 錯誤源自上游設備；沿流量來源找 FCS-Err 非 stomped 的 port（Doc 216239）" % n,
+                               ["show interface counters errors non-zero", "show interface | include Stomped|CRC"],
+                               "Stomped CRC %d on %s" % (n, ifn), iface=ifn))
     return out
 
 
@@ -750,8 +812,10 @@ def client_fail_findings(findings):
 
 # Platform hints: (label, regex). Several may match mixed input.
 PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
-    ("NX-OS", r"Cisco Nexus Operating System|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"),
-    ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"),
+    ("NX-OS", r"Cisco Nexus Operating System|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"
+              r"|^\s*admin state is (?:up|down),|Stomped.CRC"),
+    ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"
+               r"|^Interface\s+IP(?:v6)?-Address\s+Status\s+Protocol\b"),
     ("Catalyst 9800 WLC (IOS XE)", r"C9800|%CAPWAPAC_SMGR|\{wncd_"),
     ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|Cisco Controller"),
     ("Cisco Business / Catalyst 1200/1300", r"(?:^|[\s:])%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]\w*:"),

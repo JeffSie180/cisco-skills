@@ -1,0 +1,5 @@
+Router(config)# do show ipv4 interface brief
+Thu Jul 11 08:55:44.824 UTC
+Interface                      IP-Address      Status          Protocol Vrf-Name
+HundredGigE 0/0/0/0         192.0.2.1           Up              Up       default
+HundredGigE 0/0/0/1         198.51.100.1        Up              Up       default

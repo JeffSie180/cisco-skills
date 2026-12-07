@@ -1,0 +1,7 @@
+RP/0/RP0/CPU0:router# show ipv4 interface brief
+  
+Interface                      IP-Address      Status                Protocol
+Loopback0                      1.1.1.1         Up                    Up
+Loopback999                    unassigned      Up                    Up
+MgmtEth0/0/CPU0/0              12.29.56.21     Up                    Up
+RP/0/RP0/CPU0:router#

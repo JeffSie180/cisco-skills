@@ -36,7 +36,7 @@ NTP 失去同步在 IOS XR 為 `%IP-IP_NTP-5-SYNC_LOSS : Synchronization lost : 
 
 | 用途 | IOS | IOS XR |
 |---|---|---|
-| 介面摘要 | `show ip interface brief` | `show ipv4 interface brief` |
+| 介面摘要 | `show ip interface brief` | `show ipv4 interface brief`（欄位 `Interface IP-Address Status Protocol`，部分版本多 `Vrf-Name`；Status 為 `Up` / `Down` / `Shutdown`；只列 default VRF，其他 VRF 用 `show ipv4 vrf <vrf-name> interface brief`） |
 | 介面細節 | `show interfaces <if>` | `show interfaces <if>`（名稱如 `HundredGigE0/0/0/0`、`Bundle-Ether1`） |
 | EtherChannel | `show etherchannel summary` | `show bundle Bundle-Ether1` |
 | OSPF | `show ip ospf neighbor` | `show ospf neighbor` |
@@ -54,5 +54,7 @@ NTP 失去同步在 IOS XR 為 `%IP-IP_NTP-5-SYNC_LOSS : Synchronization lost : 
 - [IOS XR Deployment Best Practices for OSPF/IS-IS and BGP](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-xr-software/IOS-XR-Best-Practices/IOSXR-Deployment-BestPractices.html)（BGP ADJCHANGE_DETAIL）
 - [IOS XR Routing Command Reference, BGP (XR 12000 5.1.x)](https://www.cisco.com/c/en/us/td/docs/routers/xr12000/software/xr12k_r5-1/routing/command/reference/b_routing_cr51xxr12k/b_routing_cr51xxr12k_chapter_00.html)（BGP ADJCHANGE Up）
 - [Cisco Expo: IOS XR Troubleshooting (PDF)](https://www.cisco.com/c/dam/global/cs_cz/assets/expo2012/pdf/T_SP5_IOS_XR_Troubleshooting_Jakub_Horn.pdf)（OSPF ADJCHG）
+- [Cisco 8000 System Management Command Reference: Configuration Management](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-management/b-system-management/m-conf-mgmt-commands.html)（`show ipv4 interface brief` 範例，4 欄）
+- [Cisco 8000 IP Addresses and Services Command Reference (PDF)](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/ip-addresses/b-ip-addresses-cr-8k.pdf)（`show ipv4 interface`、`show ipv6 interface brief` 範例）
 - [IOS XR Release Notes 清單](https://www.cisco.com/c/en/us/support/ios-nx-os-software/ios-xr-software/products-release-notes-list.tab2.html)
 - [ASR 9000 Interface and Hardware Component Command Reference（error-disable）](https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/interfaces/command/reference/b-interfaces-hardware-component-cr-asr9000/b-interfaces-hardware-component-cr-ask9000_chapter_011.html)

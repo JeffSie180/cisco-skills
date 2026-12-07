@@ -103,7 +103,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 - **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員、vPC peer-keepalive）先 down 後 up，會標成 `[RCVD]`；介面或 port-channel 成員被 admin shutdown 時，line protocol down 與 `PORT_DOWN` 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
 - **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
 - **STP topology change**：單筆為 `[INFO]`；同一介面（或沒帶介面時同一台設備）≥ 3 次才判異常。
-- **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor、IOS XR 格式）、`show spanning-tree`、`show aaa servers`；NX-OS `show interface`、`show interface brief`、`show vpc brief`；IOS XR `show ipv4 interface brief`。
+- **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor、IOS XR 格式）、`show spanning-tree`、`show aaa servers`；NX-OS `show interface`（含 Stomped CRC）、`show interface counters errors`、`show interface brief`、`show vpc brief`；IOS XR `show ipv4` / `ipv6 interface brief`。
 
 ### 驗證方式
 
@@ -131,9 +131,11 @@ IOS / IOS XE 的 ILPOWER、EtherChannel、NTP 依 Catalyst System Message Guide�
 
 最後兩項（NTP `SYNC_LOSS`、9800 `Joined` syslog 字樣）查遍 System Message Guide、IOS XR System Error Message Reference、TAC 文件與 field notice 仍無原廠範例：`SYNC_LOSS` 確認是 IOS XR 訊息，`Joined` 原廠只出現在 `show wireless stats ap history`；兩者維持 community 佐證，並把 Doc 226195、FN63942 的原廠 AP_JOIN_DISJOIN 原文加入 regression test。
 
+NX-OS 計數器與 IOS XR brief 改以原廠範例輸出（`tests/fixtures/doc_show/`）核對：補上 `show interface counters errors` 表、`output error` / `input/output discard`、Stomped CRC（全為 stomped 時改指向上游，Doc 216239），以及 XR 沒有 `Vrf-Name` 欄的 4 欄格式與 `show ipv6 interface brief`（原本完全無法解析）。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS `show interface brief` / `show ip interface brief` 欄位未對照原廠範例；除 `tests/fixtures/doc_show/` 的原廠範例輸出外，測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 

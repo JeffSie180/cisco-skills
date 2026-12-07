@@ -1,0 +1,6 @@
+switch# show interface counters errors non-zero 
+<snip>
+--------------------------------------------------------------------------------
+Port          Align-Err    FCS-Err   Xmit-Err    Rcv-Err  UnderSize OutDiscards
+--------------------------------------------------------------------------------
+Eth1/1                7          7          0          7          0           0

@@ -16,10 +16,13 @@
 
 | 指令 | 判讀 |
 |---|---|
-| `show interface Ethernet1/5` | 首行 `Ethernet1/5 is down (Link not connected)` / `(Link failure)` / `(errDisabled)` / `(Administratively down)`；計數器 `CRC`、`runts`、`giants`、`input error` |
+| `show interface Ethernet1/5` | 首行 `Ethernet1/5 is down (Link not connected)` / `(Link failure)` / `(errDisabled)` / `(Administratively down)`；計數器 `CRC`、`runts`、`giants`、`input error`、`output error`、`input/output discard`；10.2(1) 起另有 `Stomped CRC` |
+| `show interface counters errors non-zero` | 只列非零錯誤（`FCS-Err`、`Rcv-Err`、`OutDiscards`、`Stomped-CRC` 等） |
 | `show interface status` | `connected`、`notconnec`、`sfpAbsent`、`xcvrAbsen`、`disabled`、`errDisabled` |
 | `show interface Ethernet1/5 transceiver details` | DOM 值與 alarm/warning 門檻 |
 | `show environment` | `PLATFORM-2-PS_FAIL`、FAN、`MOD_TEMP` 告警的狀態 |
+
+CRC 與 Stomped CRC（Doc 216239）：N9K 預設 cut-through，收到壞 frame 時已開始轉送，只能把 CRC「stomp」掉，所以下游每一跳都會累計 CRC。`Stomped CRC` 等於 CRC 代表錯誤來自上游，本 port 的線材 / SFP 不是原因；沿流量來源找 CRC 增加但不是 stomped 的 port，那裡才是實體問題。
 
 Link flap（Doc 221572）：`%ETHPORT-5-IF_DOWN_LINK_FAILURE` 反覆出現 → 先看兩端 `show interface ... transceiver details`、換線/光模組；同時檢查 port-channel 成員事件（`%ETH_PORT_CHANNEL-5-PORT_DOWN`）。
 
@@ -81,6 +84,7 @@ OSPF log（N9K Routing Messages Reference 10.5(2)F）：`%OSPF-5-ADJCHANGE: Nbr 
 ## 參考
 
 - [Troubleshoot Link Flap Issue on Nexus 9000 (Doc 221572)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/221572-troubleshoot-link-flap-issue-on-nexus-90.html)
+- [Identify and Trace Nexus 9000 Cloud Scale ASIC CRC (Doc 216239)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/216239-nexus-9000-cloud-scale-asic-crc-identifi.html)（`show interface` 與 `counters errors` 範例、Stomped CRC）
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)（ETHPORT、VPC 等）
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)（OSPF）

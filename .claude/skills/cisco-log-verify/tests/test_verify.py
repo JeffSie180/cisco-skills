@@ -382,6 +382,47 @@ r = verify.analyze("RP/0/RSP0/CPU0:Dec  7 10:00:00.000 : ntpd[262]: %IP-IP_NTP-5
 assert r["verdict"] == "ISSUES FOUND" and "(community)" in issues(r)[0]["cause"] and "IOS XR" in r["platforms"], verify.render(r)
 assert "(community)" not in "".join(f["cause"] for f in verify.analyze(ios(DENY, NOTMET, UNREACH))["findings"])
 
+# show output copied verbatim from Cisco docs (fixtures/doc_show/): N9K Doc 216239 (show interface, counters errors,
+# Stomped CRC); Cisco 8000 System Management CR, IPv4 ACL config guide and IP Addresses CR (show ipv4/ipv6 interface brief).
+def doc(name):
+    return load(os.path.join("doc_show", name))
+def causes(r, status="issue"):
+    return sorted((f["interface"], f["cause"].split(" ")[0]) for f in r["findings"] if f["status"] == status)
+
+r = doc("n9k_216239_show_int_crc.txt")
+assert r["platforms"] == ["NX-OS"] and r["verdict"] == "ISSUES FOUND", verify.render(r)
+assert causes(r) == [("Ethernet1/1", "CRC"), ("Ethernet1/1", "giants"), ("Ethernet1/1", "input")], causes(r)
+r = doc("n9k_216239_show_int_stomped.txt")  # every CRC is stomped: upstream problem, not this port
+assert [f["source"] for f in issues(r)] == ["Stomped CRC"], verify.render(r)
+assert causes(r, "info") == [("Ethernet1/1", "CRC"), ("Ethernet1/1", "input")], causes(r, "info")
+r = doc("n9k_216239_counters_errors_crc.txt")
+assert causes(r) == [("Eth1/1", "Align-Err"), ("Eth1/1", "FCS-Err"), ("Eth1/1", "Rcv-Err")], causes(r)
+r = doc("n9k_216239_counters_errors_stomped.txt")
+assert [f["source"] for f in issues(r)] == ["Stomped CRC"] and len(causes(r, "info")) == 3, verify.render(r)
+# synthetic: only part of the CRC is stomped, so local CRC remains an issue
+part = open(os.path.join(HERE, "fixtures", "doc_show", "n9k_216239_show_int_stomped.txt")).read() \
+    .replace("1832838019 Stomped CRC", "1000 Stomped CRC")
+assert ("Ethernet1/1", "CRC") in causes(verify.analyze(part))
+# synthetic: NX-OS TX errors and discards, IOS output errors
+r = verify.analyze("Ethernet1/2 is up\n    0 input with dribble  5 input discard\n"
+                   "    3 output error  0 collision  0 deferred  0 late collision\n"
+                   "    0 lost carrier  0 no carrier  0 babble  9 output discard")
+assert causes(r) == [("Ethernet1/2", "input"), ("Ethernet1/2", "output"), ("Ethernet1/2", "output")], causes(r)
+r = verify.analyze("GigabitEthernet1/0/1 is up, line protocol is up (connected)\n"
+                   "     4 output errors, 0 collisions, 1 interface resets")
+assert causes(r) == [("GigabitEthernet1/0/1", "output")], causes(r)
+# synthetic: IOS counters (not errors) table must not be read as errors
+assert verify.analyze("Port   InOctets  InUcastPkts\nGi1/0/1   12345   100")["verdict"] == "NO INPUT"
+
+r = doc("xr_8k_sysmgmt_ipv4_brief.txt")  # 4 columns, no Vrf-Name
+assert r["platforms"] == ["IOS XR"] and r["verdict"] == "HEALTHY" and len(r["findings"]) == 3, verify.render(r)
+r = doc("xr_8k_acl_ipv4_brief_vrf.txt")  # Vrf-Name column, "HundredGigE 0/0/0/0" with a space
+assert r["platforms"] == ["IOS XR"] and [f["interface"] for f in r["findings"]] == ["HundredGigE0/0/0/0", "HundredGigE0/0/0/1"]
+r = doc("xr_8k_ipv6_brief_linklocal.txt")
+assert len(issues(r)) == 8 and all(f["cause"] == "Down/Down" for f in issues(r)), verify.render(r)
+assert {f["source"] for f in r["findings"]} == {"show ipv6 interface brief"}
+assert sorted(f["interface"] for f in r["findings"] if f["cause"] == "Shutdown") == ["Bundle-Ether10", "Bundle-Ether1905"]
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
