@@ -7,6 +7,8 @@ Cisco Business 250/350 and Catalyst 1200/1300 (letter-severity syslog).
 Usage:
   python3 verify.py <file> [<file> ...]      # or read stdin when no file is given
   python3 verify.py --json <file>
+  python3 verify.py --since 24h <file>       # only syslog within 24h (or 90m, 7d) of the newest timestamp
+Text report groups repeated findings and lists at most MAX_GROUPS groups per layer; --json keeps every finding.
 Exit code: 0 = HEALTHY, 1 = ISSUES FOUND, 2 = no recognizable input.
 Python 3.9 compatible, stdlib only.
 """
@@ -18,6 +20,7 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import datetime, timedelta
 
 # Syslog severity 0-7 (smaller = more serious), per Cisco System Message Guide.
 SEVERITY = {0: "emergency", 1: "alert", 2: "critical", 3: "error",
@@ -1023,7 +1026,54 @@ def detect_platforms(text):
     return [label for label, rx in PLATFORM_HINTS if rx.search(text)]
 
 
-def analyze(text):
+MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
+TS_FORMS = [  # tried in order, so a year in front wins over the year-less form
+    re.compile(r"\b(?P<y>\d{4}) (?P<mon>[A-Z][a-z]{2}) +(?P<d>\d{1,2}) (?P<t>\d{1,2}:\d{2}:\d{2})"),   # NX-OS
+    re.compile(r"^(?P<m>\d{2})/(?P<d>\d{2})/(?P<y>\d{4}) (?P<t>\d{2}:\d{2}:\d{2})"),                # OBFL
+    re.compile(r"(?P<mon>[A-Z][a-z]{2}) +(?P<d>\d{1,2}) (?P<t>\d{1,2}:\d{2}:\d{2})"),                 # IOS / IOS XE
+]
+
+
+def _stamp(line):
+    """(year or None, month, day, 'hh:mm:ss') from the text before the syslog tag, or None."""
+    t = match_tag(line)
+    if not t:
+        return None
+    for rx in TS_FORMS:
+        m = rx.search(line[:t[3]])
+        if m and (m.groupdict().get("m") or m.group("mon") in MONTHS):
+            g = m.groupdict()
+            return (int(g["y"]) if g.get("y") else None, int(g.get("m") or MONTHS[g["mon"]]), int(g["d"]), g["t"])
+    return None
+
+
+def since_filter(logs, window):
+    """Drop syslog lines older than `window` before the newest timestamp in the input. Returns (kept, skipped)."""
+    stamps = [_stamp(l) for l in logs]
+    known = [s for s in stamps if s]
+    years = [s[0] for s in known if s[0]]
+    year = max(years) if years else 2000  # 2000 is a leap year, so a year-less Feb 29 still parses
+    months = {s[1] for s in known if s[0] is None}
+    # shortcut: year-less Jan lines count as the next year only when Dec lines are also present (New Year rollover);
+    # year-less logs spanning more than one year mis-order, upgrade if such captures show up.
+    roll = 1 in months and 12 in months
+
+    def when(s):
+        y = s[0] or year + (roll and s[1] == 1)
+        try:
+            return datetime(y, s[1], s[2], *map(int, s[3].split(":")))
+        except ValueError:  # Feb 29 in a non-leap year, day 31 in a 30-day month: treat as no timestamp
+            return None
+
+    times = [when(s) if s else None for s in stamps]
+    if not any(times):
+        return logs, 0
+    cutoff = max(t for t in times if t) - window
+    kept = [l for l, t in zip(logs, times) if t is None or t >= cutoff]
+    return kept, len(logs) - len(kept)
+
+
+def analyze(text, since=None):
     lines = text.splitlines()
     # show tech repeats syslog in "show history all": the same timestamped line is one event, not two
     seen, logs = set(), []
@@ -1033,6 +1083,9 @@ def analyze(text):
             continue
         seen.add(k)
         logs.append(l)
+    skipped = 0
+    if since:
+        logs, skipped = since_filter(logs, since)
     findings = [f for f in (parse_syslog(l) for l in logs) if f]
     for f in findings:  # OBFL (show logging onboard) keeps entries from years ago: say so
         m = OBFL.match(f["evidence"])
@@ -1043,7 +1096,24 @@ def analyze(text):
     findings += parse_show(lines)
     issues = [f for f in findings if f["status"] == "issue"]
     verdict = "NO INPUT" if not findings else ("ISSUES FOUND" if issues else "HEALTHY")
-    return {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text), "findings": findings}
+    result = {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text), "findings": findings,
+              "groups": [dict(zip(GROUP_KEY, k), count=len(fs)) for k, fs in group(findings).items()]}
+    if since:
+        result["since_skipped"] = skipped
+    return result
+
+
+GROUP_KEY = ("status", "layer", "source", "cause", "host", "object")
+STATUS_RANK = {"issue": 0, "recovered": 1, "info": 2, "ok": 3}
+MAX_GROUPS = 30  # per layer in the text report, so a 37 MB show tech stays a few hundred lines
+
+
+def group(findings):
+    """Same event repeated (same status/layer/source/cause/host/object) -> one group, in first-seen order."""
+    out = {}
+    for f in findings:
+        out.setdefault(tuple(f[k] for k in GROUP_KEY), []).append(f)
+    return out
 
 
 LAYER_ORDER = ["L1", "L1/QoS", "L2", "L3", "L4", "L7", "SYS", "UNKNOWN"]
@@ -1054,35 +1124,53 @@ LAYER_NAME = {"L1": "L1 Physical", "L1/QoS": "L1 Physical / QoS", "L2": "L2 Data
 def render(result):
     out = ["PLATFORM: %s" % (", ".join(result["platforms"]) or "unknown"), ""]
     by_layer = {}
-    for f in result["findings"]:
-        by_layer.setdefault(f["layer"], []).append(f)
-    lowest = None
+    for fs in group(result["findings"]).values():
+        by_layer.setdefault(fs[0]["layer"], []).append(fs)
+    lowest = next((lay for lay in LAYER_ORDER if lay != "UNKNOWN" and any(
+        fs[0]["status"] == "issue" for fs in by_layer.get(lay, []))), None)
     for lay in LAYER_ORDER:
-        fs = by_layer.get(lay)
-        if not fs:
+        gs = sorted(by_layer.get(lay, []), key=lambda fs: (STATUS_RANK[fs[0]["status"]], -len(fs)))
+        if not gs:
             continue
         out.append("## %s" % LAYER_NAME[lay])
-        for f in fs:
+        for fs in gs[:MAX_GROUPS]:
+            f = fs[0]
             sev = " sev=%d(%s)" % (f["severity"], SEVERITY[f["severity"]]) if f["severity"] is not None else ""
             mark = {"issue": "[FAIL]", "ok": "[ OK ]", "recovered": "[RCVD]", "info": "[INFO]"}[f["status"]]
             where = " ".join(x for x in (f["host"], f["object"]) if x)
-            out.append("%s %s %s%s — %s" % (mark, f["source"], where, sev, f["cause"]))
-            out.append("       evidence: %s" % f["evidence"][:200])
+            count = " (x%d)" % len(fs) if len(fs) > 1 else ""
+            out.append("%s %s %s%s — %s%s" % (mark, f["source"], where, sev, f["cause"], count))
+            if len(fs) == 1:
+                out.append("       evidence: %s" % f["evidence"][:200])
+            else:
+                out.append("       first: %s" % f["evidence"][:200])
+                out.append("       last:  %s" % fs[-1]["evidence"][:200])
             for c in f["next"]:
                 out.append("       next: %s" % c)
-            if f["status"] == "issue" and lowest is None and lay != "UNKNOWN":
-                lowest = lay
+        if len(gs) > MAX_GROUPS:
+            rest = gs[MAX_GROUPS:]
+            out.append("... 另有 %d 組（%d 筆）未列出，完整清單請用 --json" % (len(rest), sum(map(len, rest))))
         out.append("")
+    if "since_skipped" in result:
+        out.append("--since: 略過 %d 行較舊的 syslog" % result["since_skipped"])
     out.append("VERDICT: %s (%d issue(s))" % (result["verdict"], result["issue_count"]))
     if lowest:
         out.append("建議從最低的異常層開始處理：%s" % LAYER_NAME[lowest])
     return "\n".join(out)
 
 
+def duration(text):
+    m = re.fullmatch(r"(\d+)([mhd])", text)
+    if not m:
+        raise argparse.ArgumentTypeError("use a number with m, h or d, e.g. 90m, 24h, 7d")
+    return timedelta(**{{"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]: int(m.group(1))})
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json", action="store_true", help="every finding plus a groups summary")
+    ap.add_argument("--since", type=duration, help="only syslog within this window of the newest timestamp: 90m, 24h, 7d")
     a = ap.parse_args(argv)
     try:
         if a.files:
@@ -1092,7 +1180,7 @@ def main(argv=None):
     except OSError as e:
         print("cannot read input: %s" % e, file=sys.stderr)
         return 2  # keep exit 1 reserved for ISSUES FOUND
-    result = analyze(text)
+    result = analyze(text, a.since)
     print(json.dumps(result, ensure_ascii=False, indent=2) if a.json else render(result))
     return {"HEALTHY": 0, "ISSUES FOUND": 1}.get(result["verdict"], 2)
 

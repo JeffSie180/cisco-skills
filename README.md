@@ -59,7 +59,7 @@ Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、「Gi1/0/5 
 python3 .claude/skills/cisco-log-verify/scripts/verify.py --json show_logging.txt show_interfaces.txt
 ```
 
-不加 `--json` 時輸出文字報告；不給檔案時讀 stdin。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
+不加 `--json` 時輸出文字報告：重複事件合併為一筆並標出次數，每層最多 30 組，完整清單請用 `--json`（另含 `groups` 摘要）。`--since 24h`（或 `90m`、`7d`）只看輸入中最新時間戳往前該時段的 syslog。不給檔案時讀 stdin。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 
 ```
 PLATFORM: IOS / IOS XE
