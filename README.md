@@ -51,13 +51,23 @@
 
 ## 安裝
 
-**方式 A：以 plugin 安裝（建議）**：在 Claude Code 中執行（需 Claude Code 2.1.275 以上）：
+**方式 A：以 plugin 安裝（建議）**：在 shell 執行，一步新增 marketplace 並安裝（需 Claude Code 2.1.292 以上）：
 
-```text
-/plugin install cisco-skills --marketplace JeffSie180/cisco-skills
+```bash
+claude plugin install cisco-skills --marketplace JeffSie180/cisco-skills
 ```
 
-較舊版本分兩步：先 `/plugin marketplace add JeffSie180/cisco-skills`，再 `/plugin install cisco-skills@jeffsie180-cisco-skills`。以 plugin 安裝時 skill 名稱會加上前綴，例如 `/cisco-skills:cisco-log-verify`；之後用 `/plugin` 更新或移除。
+也可以在 Claude Code session 中輸入 `/plugin install cisco-skills --marketplace JeffSie180/cisco-skills`（2.1.275 以上）：確認新增 marketplace 後會開啟 plugin 詳情頁，再在頁面中選擇安裝。較舊版本分兩步：
+
+```bash
+claude plugin marketplace add JeffSie180/cisco-skills
+```
+
+```bash
+claude plugin install cisco-skills@jeffsie180-cisco-skills
+```
+
+以 plugin 安裝時 skill 名稱會加上前綴，例如 `/cisco-skills:cisco-log-verify`；之後用 `claude plugin update cisco-skills@jeffsie180-cisco-skills` 更新，或在 `/plugin` 面板中管理。
 
 **方式 B：只在這個專案使用**：在這個 repo 的根目錄開啟 Claude Code，`.claude/skills/` 會自動載入。
 
