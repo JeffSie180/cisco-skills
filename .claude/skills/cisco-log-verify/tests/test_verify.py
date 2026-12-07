@@ -481,6 +481,18 @@ assert by_status(r) == {"ok": ["Gi1/0/5"], "info": ["Gi1/0/6"], "issue": ["Gi1/0
 r = verify.analyze("HundredGigE0/0/0/1 is administratively down, line protocol is administratively down")
 assert by_status(r)["info"] == ["HundredGigE0/0/0/1"] and r["verdict"] == "HEALTHY", verify.render(r)
 
+# Second audit: EIGRP resync (graceful restart / soft reset) is not a neighbor down; drops and discards from
+# show interface get the same congestion advice as the counters errors table, CRC keeps the cabling advice.
+r = verify.analyze("R1 %DUAL-5-NBRCHANGE: EIGRP-IPv4 100: Neighbor 10.1.1.2 (GigabitEthernet0/1) is resync: "
+                   "peer graceful-restart")
+assert r["verdict"] == "HEALTHY" and r["findings"][0]["status"] == "info", verify.render(r)
+r = verify.analyze("GigabitEthernet1/0/1 is up, line protocol is up (connected)\n"
+                   "  Input queue: 0/2000/0/0 (size/max/drops/flushes); Total output drops: 1234\n"
+                   "     85 input errors, 85 CRC, 0 frame, 0 overrun, 0 ignored\n"
+                   "Ethernet1/2 is up\n    0 lost carrier  0 no carrier  0 babble  9 output discard")
+adv = {f["cause"].split(" ")[0]: ("壅塞" in f["cause"], f["layer"]) for f in issues(r)}
+assert adv == {"output": (True, "L1/QoS"), "input": (False, "L1"), "CRC": (False, "L1")}, adv
+
 # Port-channel member events must stay linear: 20000 used to take ~11 s (O(n^2) rescan), now ~0.4 s.
 import time  # noqa: E402
 pc = "\n".join("SW1 %%ETH_PORT_CHANNEL-5-PORT_DOWN: port-channel1: Ethernet1/%d is down" % (i % 48 + 1)

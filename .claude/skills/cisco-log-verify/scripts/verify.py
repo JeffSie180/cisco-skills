@@ -214,6 +214,8 @@ SYSLOG_RULES = [
     (r"OSPF(?:v3|V3)?", r"ERRRCV|BADAUTH|NOVALIDKEY", None, "L3", "issue",
      "OSPF 參數/認證不一致", ["show ip ospf interface {if}"]),
     (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", [], "eigrp"),
+    (r"DUAL", r"NBRCHANGE", r"\) is resync\b", "L3", "info",
+     "EIGRP neighbor resync（graceful restart 或 soft reset，adjacency 未中斷）", []),
     (r"DUAL", r"NBRCHANGE", None, "L3", "issue", "EIGRP neighbor down",
      ["show ip eigrp neighbors", "show ip eigrp interfaces"], "eigrp"),
     # IOS XR: %ROUTING-BGP-5-ADJCHANGE : neighbor X Up (VRF: default) (XR 12000 BGP command reference);
@@ -499,6 +501,15 @@ DOM_ROW = re.compile(r"^(\S+)(?:\s+-?\d+(?:\.\d+)?){4,}.*?(?:^|\s)(\+\+|--|\+|-)
 DUPLEX_HALF = re.compile(r"Half-duplex", re.I)
 
 
+def _counter_issue(name, val):
+    """(layer, cause) for a non-zero error counter. Doc 12027: drops / discards / Xmit-Err mean a full output
+    buffer (congestion, fast-to-slow link), not cabling."""
+    congest = "discard" in name.lower() or name in ("Xmit-Err", "output drops")
+    return ("L1/QoS" if congest else "L1",
+            "%s = %s（clear counters 後確認是否持續增加；%s）" % (name, val,
+            "多為壅塞或高速轉低速，查流量與 QoS" if congest else "先查 duplex，再換線/SFP"))
+
+
 def parse_show(lines):
     out = []
     current_if = ""
@@ -582,11 +593,8 @@ def parse_show(lines):
                         bad = bad or int(val) > 0
                     elif int(val) > 0:
                         bad = True
-                        # Doc 12027: OutDiscards / Xmit-Err = output buffer full (congestion, speed mismatch), not cabling
-                        congest = "Discard" in name or name == "Xmit-Err"
-                        f = finding("L1/QoS" if congest else "L1", "issue", "show interface counters errors",
-                                    "%s = %s（clear counters 後確認是否持續增加；%s）" % (name, val,
-                                    "多為壅塞或高速轉低速，查流量與 QoS" if congest else "先查 duplex，再換線/SFP"),
+                        lay, cause = _counter_issue(name, val)
+                        f = finding(lay, "issue", "show interface counters errors", cause,
                                     ["show interface {if}", "show interface {if} counters errors"], s, iface=m.group(1))
                         out.append(f)
                         crc_found.append((f, name, int(val)))
@@ -603,9 +611,8 @@ def parse_show(lines):
             if cm:
                 for name, val in zip(names, cm.groups()):
                     if int(val) > 0:
-                        layer = "L1/QoS" if name in ("output drops", "input discard", "output discard") else "L1"
-                        f = finding(layer, "issue", "show interfaces counters",
-                                    "%s = %s（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）" % (name, val),
+                        lay, cause = _counter_issue(name, val)
+                        f = finding(lay, "issue", "show interfaces counters", cause,
                                     ["show interfaces {if} counters errors", "show interfaces {if} | include duplex"],
                                     s, iface=current_if)
                         out.append(f)
