@@ -62,3 +62,12 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 python3 -I <skill-dir>/tests/test_verify.py
 ```
 `tests/fixtures/` 為合成的範例資料（`doc_show/` 為原廠範例輸出）。`adversarial/` 的 110 組對抗輸入與 `adversarial_snapshot.txt` 比對，結果改變時測試失敗；確認新結果正確後以 `UPDATE_SNAPSHOT=1` 重跑上述指令更新 snapshot。解析器另以 networktocode/ntc-templates（Apache-2.0）的真實 IOS / NX-OS / IOS XR 輸出比對過；據此修正的格式以節錄（改過名稱）放在 test_verify.py。新增規則時同步加 fixture 與 assert。
+
+## 參考文件
+
+上面提到、但 cisco-troubleshoot 的 references 沒有列出連結的來源：
+
+- [Troubleshoot Switch Port and Interface Problems (Doc 12027)](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-6500-series-switches/12027-53.pdf)
+- [Troubleshooting Network Latency and Packet Drops on Catalyst 9000 Switches (Doc 225617)](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9300-series-switches/225617-troubleshooting-network-latency-and.html)
+- [System Message Guide for Cisco Catalyst Series Switches, IOS XE 17.5.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/17_xe/syslogs/17-5-x/b-system-message-guide-17-5-x.html)
+- [System Message Guide for Cisco Catalyst Series Switches, IOS 15.2(7)Ex (xlsx)](https://www.cisco.com/c/dam/en/us/td/docs/switches/lan/sys_messages/15-2e/system_error_messages_15_2_7Ex.xlsx)
