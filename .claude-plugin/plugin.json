@@ -1,0 +1,22 @@
+{
+  "name": "cisco-skills",
+  "description": "Cisco switch / router / WLC troubleshooting by OSI layer, plus a syslog and show-output verifier (IOS, IOS XE, NX-OS, IOS XR, Catalyst 9800 / AireOS, Cisco Business)",
+  "author": {
+    "name": "JeffSie180",
+    "url": "https://github.com/JeffSie180"
+  },
+  "homepage": "https://github.com/JeffSie180/cisco-skills",
+  "repository": "https://github.com/JeffSie180/cisco-skills",
+  "license": "MIT",
+  "keywords": [
+    "cisco",
+    "network",
+    "troubleshooting",
+    "syslog",
+    "nx-os",
+    "ios-xe"
+  ],
+  "skills": [
+    "./.claude/skills/"
+  ]
+}

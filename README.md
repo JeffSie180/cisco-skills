@@ -1,5 +1,7 @@
 # Cisco Troubleshooting Skills for Claude Code
 
+[![test](https://github.com/JeffSie180/cisco-skills/actions/workflows/test.yml/badge.svg)](https://github.com/JeffSie180/cisco-skills/actions/workflows/test.yml)
+
 兩個 [Claude Code](https://claude.com/claude-code) Agent Skills，用來查修 Cisco switch / router / WLC：
 
 | Skill | 用途 |
@@ -27,6 +29,9 @@
 ## 目錄結構
 
 ```
+.claude-plugin/
+├── plugin.json                     # Claude Code plugin manifest（skills 指向 .claude/skills/）
+└── marketplace.json                # 讓 repo 本身可當 marketplace 安裝
 .claude/skills/
 ├── cisco-troubleshoot/
 │   ├── SKILL.md                    # 查修流程、安全規則、輸出格式、平台差異、原廠參考文件
@@ -46,9 +51,17 @@
 
 ## 安裝
 
-**方式 A：只在這個專案使用**：在這個 repo 的根目錄開啟 Claude Code，`.claude/skills/` 會自動載入。
+**方式 A：以 plugin 安裝（建議）**：在 Claude Code 中執行（需 Claude Code 2.1.275 以上）：
 
-**方式 B：所有專案都能用**：複製或 symlink 到個人 skills 目錄：
+```text
+/plugin install cisco-skills --marketplace JeffSie180/cisco-skills
+```
+
+較舊版本分兩步：先 `/plugin marketplace add JeffSie180/cisco-skills`，再 `/plugin install cisco-skills@jeffsie180-cisco-skills`。以 plugin 安裝時 skill 名稱會加上前綴，例如 `/cisco-skills:cisco-log-verify`；之後用 `/plugin` 更新或移除。
+
+**方式 B：只在這個專案使用**：在這個 repo 的根目錄開啟 Claude Code，`.claude/skills/` 會自動載入。
+
+**方式 C：手動複製到個人 skills 目錄**：複製或 symlink 到個人 skills 目錄：
 
 ```bash
 git clone <this-repo-url> cisco-skills
@@ -58,7 +71,7 @@ git clone <this-repo-url> cisco-skills
 mkdir -p ~/.claude/skills && ln -s "$PWD/cisco-skills/.claude/skills/cisco-troubleshoot" "$PWD/cisco-skills/.claude/skills/cisco-log-verify" ~/.claude/skills/
 ```
 
-Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、說「Gi1/0/5 一直 err-disabled 幫我查」、「vPC peer-link down」或「AP join 不上 9800」。也可以直接輸入 `/cisco-troubleshoot`、`/cisco-log-verify`。
+Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、說「Gi1/0/5 一直 err-disabled 幫我查」、「vPC peer-link down」或「AP join 不上 9800」。也可以直接輸入 `/cisco-troubleshoot`、`/cisco-log-verify`。已安裝 plugin 時，不要再用方式 B / C 同時載入，以免同一個 skill 出現兩份。
 
 ## 單獨使用 verify.py
 

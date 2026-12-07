@@ -1,0 +1,7 @@
+{
+  "name": "jeffsie180-cisco-skills",
+  "owner": { "name": "JeffSie180" },
+  "plugins": [
+    { "name": "cisco-skills", "source": "./" }
+  ]
+}
