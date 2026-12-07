@@ -219,8 +219,14 @@ SYSLOG_RULES = [
     (r"SEC", r"IPACCESSLOG", None, "L4", "info", "ACL log 訊息（非 permit/deny，如 rate-limit 摘要）", []),
     (r"(IPNAT|NAT)", r".*", None, "L4", "issue", "NAT 轉譯異常或 pool 耗盡",
      ["show ip nat statistics", "show ip nat translations"]),
-    # Wireless: Catalyst 9800 AP join/disjoin (Cisco Live / community examples), AireOS CAPWAP (Doc 119286)
+    # Wireless: Catalyst 9800 AP_JOIN_DISJOIN, sev 5 "AP Event: [chars]" (IOS XE 17.15 System Message Guide).
+    # Disjoined lines: "AP Name: X Mac: m Session-IP: a[p] b[5246] Disjoined <reason>" (Docs 221705, Global Use
+    # AP deployment guide). "Joined" wording is from Cisco Community posts only. AireOS CAPWAP: Doc 119286.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"\bJoined", "L4", "ok", "AP 已 join WLC", [], "ap"),
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"Disjoined Image Download Success", "L4", "info",
+     "AP 下載新 image 後重開（升級的正常流程，之後應再 join）", ["show ap image"]),
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"Image Download Fail", "SYS", "issue",
+     "AP image 下載失敗：檢查 TFTP/SFTP 路徑、帳密與可達性", ["show ap image", "show logging | include INSTALL"]),
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", None, "L4", "issue",
      "AP 與 WLC 的 CAPWAP/DTLS session 中斷（原因見訊息尾端：DTLS close、heartbeat、AP auth failure…）",
      ["show wireless stats ap history", "show wireless stats ap join summary",

@@ -96,7 +96,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 - **Syslog**：LINK / LINEPROTO、ILPOWER、transceiver DOM、環境告警、err-disable、STP（BPDU / Root / Loop Guard、PVID / port type 不一致）、MAC flap、port-security、EtherChannel、CDP mismatch、UDLD、storm control、OSPF / OSPFv3 / EIGRP / BGP、重複 IP、HSRP / VRRP、ACL、NAT、登入、AAA、SSH、NTP、DHCP、SNMP、SYS（CPU、記憶體、重開機、設定變更）。
 - **NX-OS**：`ETHPORT` link / err-disable / port-channel 成員、`ETH_PORT_CHANNEL`、STP（含 vPC peer-link inconsistency）、`L2FM` MAC move、`PLATFORM` 電源/風扇/溫度、`SYSMGR`、vPC（peer-link、keepalive、vPC up/down、consistency、orphan port，皆可配對恢復）、OSPF `ADJCHANGE` / `NBRSTATE`。
-- **無線**：9800 `AP_JOIN_DISJOIN`（依 AP MAC 配對 Joined 恢復）、`DOT1X` / `SESSION_MGR` FAIL（同一設備 ≥ 10 筆才判異常）；AireOS `CAPWAP` DTLS 錯誤與純文字 join 失敗訊息。
+- **無線**：9800 `AP_JOIN_DISJOIN`（依 AP MAC 配對 Joined 恢復；AP 升級造成的 `Disjoined Image Download Success` 不算故障）、`DOT1X` / `SESSION_MGR` FAIL（同一設備 ≥ 10 筆才判異常）；AireOS `CAPWAP` DTLS 錯誤與純文字 join 失敗訊息。
 - **IOS XR**：`PKT_INFRA-LINK` / `LINEPROTO`、`ROUTING-OSPF` / `BGP`、`SECURITY-LOGIN`，可解析 `RP/0/RP0/CPU0:` 前綴。
 - **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7；原廠只有 I / W 範例佐證，其餘依名稱推定）、`gi1/0/1` 介面名稱。
 - **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
@@ -123,9 +123,11 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 之後再依 N9K System Messages Reference 10.6(2)F 與 Routing Messages Reference 10.5(2)F 原文核對 NX-OS 的 VPC 與 OSPF 訊息，改寫為逐條規則並配對恢復訊息。
 
+9800 `AP_JOIN_DISJOIN` 依 IOS XE 17.15 System Message Guide 與 Doc 221705 的原廠 log 範例核對：實際格式為 `AP Name: X Mac: m Session-IP: ... Disjoined <reason>`，並據此補上 AP 升級的例外。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（9800 `AP_JOIN_DISJOIN` 字樣、IOS XR `ROUTING-*` 與 `AUTHEN_FAIL`，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣、IOS XR `ROUTING-*` 與 `AUTHEN_FAIL`，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
@@ -148,6 +150,8 @@ python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
+- [System Message Guide for Cisco IOS XE 17.15.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/17_xe/syslogs/17-15-x/b-system-message-guide-17-15-x.html)（AP_JOIN_DISJOIN）
+- [Upgrade Non-Homogeneous EWC Networks (Doc 221705)](https://www.cisco.com/c/en/us/support/docs/wireless/embedded-wireless-controller-on-catalyst-access-points/221705-upgrade-aps-in-non-homogeneous-ewc-netwo.html)（AP_JOIN_DISJOIN 範例）
 - [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)
 - [Troubleshoot a Lightweight AP that Fails to Join a WLC (Doc 119286)](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/119286-lap-notjoin-wlc-tshoot.html)
 - [Cisco 8000 Logging Services Command Reference (IOS XR)](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)

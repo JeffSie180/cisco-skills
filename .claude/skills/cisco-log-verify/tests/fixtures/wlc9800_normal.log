@@ -1,6 +1,6 @@
 ! SAMPLE DATA (synthetic): healthy 9800 — AP bounced once and rejoined, a few client auth failures.
-*Jul 29 04:10:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-FLOOR2-01, MAC: 0042.68a0.ee78 Disjoined DTLS close alert from peer
-*Jul 29 04:12:00.100: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-FLOOR2-01, MAC: 0042.68a0.ee78 Joined
+*Jul 29 04:10:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-FLOOR2-01 Mac: 0042.68a0.ee78 Session-IP: 10.10.20.31[5256] 10.10.10.5[5246] Disjoined DTLS close alert from peer
+*Jul 29 04:12:00.100: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-FLOOR2-01 Mac: 0042.68a0.ee78 Session-IP: 10.10.20.31[5256] 10.10.10.5[5246] Joined
 *Jul 29 04:13:00.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1345) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4ED8
 *Jul 29 04:13:05.000: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1345) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4ED8
 *Jul 29 04:20:00.000: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (192.0.2.99)

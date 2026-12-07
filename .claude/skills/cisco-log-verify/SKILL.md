@@ -44,7 +44,8 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 計數器是累計值：非零不代表現在仍在發生，要 `clear counters` 後比較。
 - `show` parser 以 IOS / IOS XE 為主；NX-OS 支援 `show interface`、`show interface brief`、`show ip interface brief`、`show vpc brief`，IOS XR 支援 `show ipv4 interface brief`。NX-OS 計數器與 XR 欄位格式未對照原廠範例輸出逐欄核對；WLC 與 Cisco Business 只判讀 log，不判讀 `show`。
 - NX-OS 的 VPC 規則依 N9K System Messages Reference 10.6(2)F，OSPF 依 N9K Routing Messages Reference 10.5(2)F；原廠文件只有訊息範本（`[chars]`），測試用的完整訊息是依範本填入的合成資料。未收錄的 VPC 訊息 severity 0–4 判 `[FAIL]`、5 以上判 `[INFO]`。
-- 只有 community 佐證或未核對的規則：9800 `AP_JOIN_DISJOIN` 的 Joined / Disjoined 字樣、IOS XR `ROUTING-OSPF/BGP` 與 `AUTHEN_FAIL`、Cisco Business 的 F/A/C/N/D 字母。
+- 9800 `AP_JOIN_DISJOIN`：mnemonic 與 severity 依 IOS XE 17.15 System Message Guide，`Disjoined <reason>` 格式依 Doc 221705；`Joined` 的 syslog 字樣只有 Cisco Community 佐證。`Disjoined Image Download Success` 判 `[INFO]`，`Image Download Failed` 判 `[FAIL]`。
+- 只有 community 佐證或未核對的規則：IOS XR `ROUTING-OSPF/BGP` 與 `AUTHEN_FAIL`、Cisco Business 的 F/A/C/N/D 字母。
 - AireOS 的恢復配對只認 `Join Response sent`（需開 `debug capwap events` 或在 msglog 中出現）；沒有這行時，AP 已恢復也會顯示 `[FAIL]`，要用 `show ap summary` 確認現況。
 - NX-OS `ETHPORT IF_DOWN_*`：admin down、initializing、設定變更、升級、模組移除等維運原因判為 `[INFO]`，其他原因（如 Link failure、HW failure）判為 `[FAIL]`。
 - OSPF 只有轉到 DOWN 才判 `[FAIL]`；INIT / 2WAY / EXSTART 等中間狀態是 `[INFO]`，卡住與否要看 `show ip ospf neighbor`。

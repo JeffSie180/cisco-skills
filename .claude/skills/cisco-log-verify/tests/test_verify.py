@@ -263,6 +263,31 @@ for name, text, want in NX_DOC:
     got = verify.analyze(text)
     assert got["verdict"] == want, (name, want, verify.render(got))
 
+# 9800 AP_JOIN_DISJOIN. Disjoined lines are verbatim from Cisco Doc 221705 and the Global Use AP deployment guide;
+# the Joined line follows the same layout (Joined wording is community-sourced).
+DOC_DL_OK = ("*Feb 1 17:07:00.720: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: "
+             "AP Name: AP-POD-2-2 Mac: 2c5a.0f40.6920 Session-IP: 172.16.4.33[5248] 172.16.4.26[5246] Disjoined Image Download Success")
+DOC_DL_FAIL = ("*Feb 1 20:29:14.108: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: "
+               "AP Name: AP-9117 Mac: 0cd0.f897.ade0 Session-IP: 172.16.4.34[5248] 172.16.4.26[5246] Disjoined Image Download Failed")
+DOC_RETX = ("*Oct 21 22:05:31.027: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: "
+            "AP Name: Wi-Fi7-AP-B2E0 Mac: c414.a26f.b2f0 Session-IP: 20.20.20.52[5272] 20.20.20.11[5246] Disjoined Max Retransmission to AP")
+def joined(mac):
+    return ("*Oct 21 22:07:00.000: %%CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: "
+            "AP Name: Wi-Fi7-AP-B2E0 Mac: %s Session-IP: 20.20.20.52[5272] 20.20.20.11[5246] Joined" % mac)
+AP_DOC = [
+    ("image download success", [DOC_DL_OK], "HEALTHY"),
+    ("image download failed", [DOC_DL_FAIL], "ISSUES FOUND"),
+    ("max retransmission", [DOC_RETX], "ISSUES FOUND"),
+    ("max retransmission then joined", [DOC_RETX, joined("c414.a26f.b2f0")], "HEALTHY"),
+    ("other AP joined", [DOC_RETX, joined("c414.a26f.b2f1")], "ISSUES FOUND"),
+]
+for name, lines, want in AP_DOC:
+    got = verify.analyze("\n".join(lines))
+    assert got["verdict"] == want, (name, want, verify.render(got))
+r = verify.analyze(DOC_RETX)
+assert r["platforms"] == ["Catalyst 9800 WLC (IOS XE)"] and issues(r)[0]["object"] == "c414.a26f.b2f0", verify.render(r)
+assert issues(verify.analyze(DOC_DL_FAIL))[0]["layer"] == "SYS"
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
