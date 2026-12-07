@@ -103,6 +103,9 @@ SYSLOG_RULES = [
     (r"PLATFORM", r"PS_OK|PS_FANOK|FAN_OK|FANMOD_FAN_OK|MOD_TEMP\w*OK|PS_RED_MODE_RESTORED", None, "L1", "ok",
      "電源 / 風扇 / 溫度恢復正常", []),
     (r"PLATFORM", r"PS_FOUND|FAN_DETECT|PS_STATUS|FAN_STATUS", None, "L1", "info", "電源 / 風扇偵測或狀態訊息", []),
+    # IOS XE smand resource watch, e.g. "flash: value 86% exceeds warning level 70%" (Cisco Community, 3850 thread)
+    (r"PLATFORM", r"ELEMENT_WARNING", None, "SYS", "issue", "系統資源（flash / memory / CPU）超過警告門檻 (community)",
+     ["dir flash:", "show platform resources"]),
     (r"PLATFORM", r"PS_|FAN|FAIL_REMOVED|MOD_TEMP", None, "L1", "issue", "環境告警：電源、風扇或溫度",
      ["show environment", "show module"]),
     # L2
@@ -265,6 +268,26 @@ SYSLOG_RULES = [
     (r"SWPORT", r"MAC_CONFLICT", None, "L2", "issue",
      "有線 port 學到的 MAC 與無線 client 相同：檢查是否有第二台 WLC、L2 loop，或 9800-CL 的 vSwitch promiscuous 設定 (community)",
      ["show wireless client mac-address <mac> detail", "show mac address-table address <mac>"]),
+    # 9800 client / licensing / HA / cloud: IOS XE 17.18 System Message Guide (CLIENT_EXCLUSION_SERVER, CLIENT_ORCH_LOG,
+    # CLOUDM_ONBOARDING_DRAGONFLY); Doc 218395 (exclusion commands), Doc 221756 (MSGDEVICENOTREG), Doc 220277 (HA SSO).
+    (r"CLIENT_EXCLUSION_SERVER|CLIENT_ORCH_LOG", r"ADD_TO_EXCLUSIONLIST_REASON", r"theft", "L2", "issue",
+     "Client 因 IP / MAC theft 被排除：另一台設備使用相同 IP 或 MAC",
+     ["show wireless exclusionlist", "show wireless device-tracking database ip <ip>"]),
+    (r"CLIENT_EXCLUSION_SERVER|CLIENT_ORCH_LOG", r"ADD_TO_EXCLUSIONLIST_REASON", None, "L2", "issue",
+     "Client 被加入 exclusion list（原因見訊息尾端，例如 Wrong PSK、802.1X 失敗）",
+     ["show wireless exclusionlist", "show wireless stats client delete reasons"]),
+    (r"CLIENT_ORCH_LOG", r"CLIENT_ADDED_TO_RUN_STATE", None, "L2", "info", "Client 連線完成（RUN state）", []),
+    (r"CLOUDM_ONBOARDING_DRAGONFLY", r"CLOUDM_ONBOARDING_SUCCESS", None, "L7", "ok", "Cloud Monitoring token 取得成功", [], "cloudm"),
+    (r"CLOUDM_ONBOARDING_DRAGONFLY", r".*", None, "L7", "issue",
+     "Meraki Cloud Monitoring onboarding 失敗（token 請求連不到雲端：檢查 DNS、proxy、對外 HTTPS）", [], "cloudm"),
+    (r"IOSXE_EWLC_LICENSE", r"MSGDEVICENOTREG", None, "SYS", "issue",
+     "9800-CL 未註冊：寬限期後只允許 50 台 AP，需完成 Smart Licensing 註冊", ["show license summary"]),
+    (r"STACKMGR", r"KA_MISSED", None, "SYS", "issue", "HA SSO / stack keepalive 遺失：檢查 RP / RMI 鏈路",
+     ["show chassis", "show redundancy", "show chassis rmi"]),
+    # Doc 222539 (ASR punt policer): drops of punted packets, routine unless they keep growing; no 9800 doc found.
+    (r"PUNT_INJECT", r"DROP_PUNT_CAUSE", None, "L3", "info",
+     "送往 CPU 的封包被 punt policer 丟棄（例如 subnet broadcast）：單筆通常無影響，持續增加再查來源", []),
+    (r"CW_LIC", r"AP_AIR_STATE", None, "SYS", "info", "AP 授權狀態變更為 AIR（例行，未找到原廠文件）", []),
     # Seen on a real 9800-CL show tech; no Cisco doc found for the wording.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", r"turning off client throttling", "L4", "ok",
      "AP CAPWAP 訊息佇列恢復，解除 client throttling", [], "apq"),
@@ -285,6 +308,7 @@ SYSLOG_RULES = [
     (r"SEC_LOGIN", r"LOGIN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show login failures", "show users"]),
     (r"SEC_LOGIN", r"LOGIN_SUCCESS", None, "L7", "ok", "登入成功", []),
+    (r"DMI", r"AUTH_PASSED", None, "L7", "ok", "NETCONF / RESTCONF 管理登入成功", []),
     (r"(RADIUS|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
     # Cisco Community security KB ta-p/3124096: accounting is on but no server of that type is defined/reachable.
     (r"AAA", r"BADSERVERTYPEERROR", None, "L7", "issue",
@@ -335,6 +359,7 @@ SYSLOG_RULES = [
     (r"SYS", r"CONFIG_I", None, "SYS", "ok", "設定被修改（變更紀錄，對照事故時間）",
      ["show archive log config all"]),
     (r"SYS", r"PRIVCFG_ENCRYPT_SUCCESS", None, "SYS", "ok", "Private config 加密完成（開機例行）", []),
+    (r"SYS", r"LOGOUT", None, "L7", "info", "使用者登出（例行）", []),
     (r"SYS", r"MALLOCFAIL", None, "SYS", "issue", "記憶體配置失敗", ["show memory statistics"]),
     (r"SYS", r"CPUHOG", None, "SYS", "issue", "Process 長時間佔用 CPU", ["show processes cpu sorted"]),
     (r"SYS", r"RESTART|RELOAD", None, "SYS", "issue", "設備重新啟動",
@@ -436,6 +461,8 @@ def _object(pair, msg, iface):
         return pm.group(1) if pm else "ntp"
     if pair == "ntpsync":
         return "ntp sync"
+    if pair == "cloudm":
+        return "cloud onboarding"
     if pair == "pcmember":
         members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
         return members[0] if members else iface

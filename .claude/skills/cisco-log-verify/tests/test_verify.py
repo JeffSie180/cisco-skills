@@ -567,6 +567,29 @@ assert [f["status"] for f in r["findings"]] == ["recovered", "ok"], verify.rende
 r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n22     Po22(SD)         -\n")
 assert [f["status"] for f in r["findings"]] == ["info", "info"], verify.render(r)  # no member: unused, not a fault
 
+# 9800 messages left UNKNOWN on a real 9800-CL show tech, now classified (17.18 System Message Guide, Docs 218395,
+# 221756, 220277, 222539; values made up). DOT11 CLIENT_DOT11_ERROR and DTLS REPLAY_ERROR_DTLS have no source: UNKNOWN.
+w = "Dec  4 13:%02d:00.000 CST: %%%s: Chassis 1 R0/0: wncd: %s"
+r = verify.analyze("\n".join([
+    w % (1, "CLIENT_EXCLUSION_SERVER-5-ADD_TO_EXCLUSIONLIST_REASON_DYNAMIC", "Client MAC: 0200.5e00.0001 was added to exclusion list associated with AP Name:AP-01, BSSID:MAC: 0200.5e00.0a01, reason:Wrong PSK"),
+    w % (2, "CLIENT_ORCH_LOG-5-ADD_TO_EXCLUSIONLIST_REASON", "Client MAC: 0200.5e00.0002 with IP: 192.0.2.20 was added to exclusion list, legit Client MAC: 0200.5e00.0003, IP: 192.0.2.20, reason: IP address theft"),
+    w % (3, "CLIENT_ORCH_LOG-6-CLIENT_ADDED_TO_RUN_STATE", "Username entry (u1) joined with ssid (CORP) for device with MAC: 0200.5e00.0001 on channel (132)"),
+    w % (4, "CLOUDM_ONBOARDING_DRAGONFLY-3-CLOUDM_ONBOARDING_HTTPCON_ERROR", "cloud token request failed with HTTP connection error: unknown."),
+    w % (5, "CLOUDM_ONBOARDING_DRAGONFLY-6-CLOUDM_ONBOARDING_SUCCESS", "Successfully received access token response"),
+    w % (6, "IOSXE_EWLC_LICENSE-2-MSGDEVICENOTREG", "Unregistered 9800-CL can only be used in lab."),
+    w % (7, "STACKMGR-6-KA_MISSED", "Keepalive missed for 2 times for Chassis 2"),
+    w % (8, "PLATFORM-4-ELEMENT_WARNING", "2/RP/0: limited space - copy files out of flash: directory. flash: value 86% (9719 MB) exceeds warning level 70% (7893 MB)."),
+    w % (9, "PUNT_INJECT-5-DROP_PUNT_CAUSE", "punt policer drops packets, cause: subnet-bcast (0x3c) from Vlan2000 src ip: 192.0.2.10"),
+    w % (10, "DMI-5-AUTH_PASSED", "User 'admin' authenticated successfully from 192.0.2.10:9219  for netconf over ssh."),
+    w % (11, "CW_LIC-5-AP_AIR_STATE", "AP with mac address 0200.5e00.0a01 has moved to AIR state"),
+    "Dec  4 13:12:00.000 CST: %SYS-6-LOGOUT: User admin has exited tty session 1(192.0.2.10)",
+    w % (13, "DTLS-3-REPLAY_ERROR_DTLS", "DTLS anti-replay error, src_port: 5256, dst_port: 5246")]))
+got = [(f["status"], f["layer"]) for f in r["findings"]]
+assert got == [("issue", "L2"), ("issue", "L2"), ("info", "L2"), ("recovered", "L7"), ("ok", "L7"), ("issue", "SYS"),
+               ("issue", "SYS"), ("issue", "SYS"), ("info", "L3"), ("ok", "L7"), ("info", "SYS"), ("info", "L7"),
+               ("issue", "UNKNOWN")], got
+assert "theft" in r["findings"][1]["cause"] and "Wrong PSK" in r["findings"][0]["cause"]
+
 # C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
 r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
                    " 0x73FAF6C98000  0x73FAF6C986D7        1752  IData  R/W    libred_app_comm.so_data\n")
