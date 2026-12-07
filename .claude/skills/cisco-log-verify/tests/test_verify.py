@@ -284,6 +284,16 @@ AP_DOC = [
 for name, lines, want in AP_DOC:
     got = verify.analyze("\n".join(lines))
     assert got["verdict"] == want, (name, want, verify.render(got))
+# Verbatim from Doc 226195 (RA trace prefix) and FN63942 (no Mac field, no "Disjoined").
+DOC_DTLS_CLOSE = ("2026/07/19 14:31:16.842250177 {wncd_x_R0-2}{2}: [errmsg] [16638]: (note): "
+                  "%CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: R0/2: wncd: AP Event: AP Name: AP12 Mac: 889c.ad26.ea00 "
+                  "Session-IP: 192.168.100.123[5272] 10.105.60.132[5246] Disjoined DTLS close alert from peer")
+FN_DTLS_ERR = (".Jan  1 00:01:05.633: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: "
+               "AP Name: sangudla-3802I Session-IP:x.x.x.x[5272] CAPWAP DTLS session closed for AP, cause: DTLS handshake error")
+r = verify.analyze(DOC_DTLS_CLOSE)
+assert r["verdict"] == "ISSUES FOUND" and issues(r)[0]["object"] == "889c.ad26.ea00", verify.render(r)
+assert verify.analyze("\n".join([DOC_DTLS_CLOSE, joined("889c.ad26.ea00")]))["verdict"] == "HEALTHY"
+assert verify.analyze(FN_DTLS_ERR)["verdict"] == "ISSUES FOUND"
 r = verify.analyze(DOC_RETX)
 assert r["platforms"] == ["Catalyst 9800 WLC (IOS XE)"] and issues(r)[0]["object"] == "c414.a26f.b2f0", verify.render(r)
 assert issues(verify.analyze(DOC_DL_FAIL))[0]["layer"] == "SYS"
@@ -366,6 +376,10 @@ for name, text, want in IOS_DOC:
     got = verify.analyze(text)
     assert got["verdict"] == want, (name, want, verify.render(got))
 assert issues(verify.analyze(ios(UNREACH)))[0]["object"] == "10.1.1.1"
+# IOS XR SYNC_LOSS layout from Cisco Community posts (no Cisco doc lists it): sev 5 but still a sync loss.
+r = verify.analyze("RP/0/RSP0/CPU0:Dec  7 10:00:00.000 : ntpd[262]: %IP-IP_NTP-5-SYNC_LOSS : Synchronization lost : "
+                   "10.1.1.1 : System clock selection failed")
+assert r["verdict"] == "ISSUES FOUND" and "(community)" in issues(r)[0]["cause"] and "IOS XR" in r["platforms"], verify.render(r)
 assert "(community)" not in "".join(f["cause"] for f in verify.analyze(ios(DENY, NOTMET, UNREACH))["findings"])
 
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.

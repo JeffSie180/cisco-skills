@@ -236,7 +236,9 @@ SYSLOG_RULES = [
      ["show ip nat statistics", "show ip nat translations"]),
     # Wireless: Catalyst 9800 AP_JOIN_DISJOIN, sev 5 "AP Event: [chars]" (IOS XE 17.15 System Message Guide).
     # Disjoined lines: "AP Name: X Mac: m Session-IP: a[p] b[5246] Disjoined <reason>" (Docs 221705, Global Use
-    # AP deployment guide). "Joined" wording is from Cisco Community posts only. AireOS CAPWAP: Doc 119286.
+    # AP deployment guide, Doc 226195); FN63942 shows a "CAPWAP DTLS session closed for AP, cause: ..." variant.
+    # Cisco docs show "Joined" only as an Event value of show wireless stats ap history; the syslog wording is from
+    # Cisco Community posts. AireOS CAPWAP: Doc 119286.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"\bJoined", "L4", "ok", "AP 已 join WLC", [], "ap"),
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_JOIN_DISJOIN", r"Disjoined Image Download Success", "L4", "info",
      "AP 下載新 image 後重開（升級的正常流程，之後應再 join）", ["show ap image"]),
@@ -275,12 +277,13 @@ SYSLOG_RULES = [
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"LOGIN", r"AUTHEN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show users", "show aaa user-group", "show logging | include AUTHEN_FAILED"]),
-    # NTP: IOS XE 17.5.x SMG (PEERUNREACH/PEERREACH/UNSYNC/PEERSYNC); SYNC_LOSS is from Cisco Community only
+    # NTP: IOS XE 17.5.x SMG (PEERUNREACH/PEERREACH/UNSYNC/PEERSYNC). SYNC_LOSS is IOS XR %IP-IP_NTP-5-SYNC_LOSS
+    # "Synchronization lost : <peer> : <reason>"; not in any Cisco doc found, Cisco Community only.
     (r"NTP", r"PEERUNREACH", None, "L7", "issue", "NTP peer 不可達", ["show ntp associations detail"], "ntppeer"),
     (r"NTP", r"PEERREACH", None, "L7", "ok", "NTP peer 恢復可達", [], "ntppeer"),
     (r"NTP", r"UNSYNC", None, "L7", "issue", "NTP 失去同步", ["show ntp associations", "show ntp status"], "ntpsync"),
     (r"NTP", r"PEERSYNC", None, "L7", "ok", "NTP 已同步到 peer", [], "ntpsync"),
-    (r"(?:IP_)?NTP", r"\w*SYNC_LOSS", None, "L7", "issue", "NTP 失去同步 (community)",
+    (r"(?:IP_)?NTP", r"\w*SYNC_LOSS", None, "L7", "issue", "NTP 失去同步（IOS XR）(community)",
      ["show ntp associations", "show ntp status"]),
     (r"(?:IP_)?NTP", r".*", None, "L7", "issue", "NTP 同步問題", ["show ntp associations", "show ntp status"]),
     (r"DHCPD", r".*", None, "L7", "issue", "DHCP server 衝突或異常",

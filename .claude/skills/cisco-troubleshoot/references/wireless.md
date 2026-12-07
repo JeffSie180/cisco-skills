@@ -50,7 +50,7 @@ Wi-Fi 問題也依 OSI 分層，但「鏈路」分成兩段：**client ↔ AP**�
   ```
   %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: Wi-Fi7-AP-B2E0 Mac: c414.a26f.b2f0 Session-IP: 20.20.20.52[5272] 20.20.20.11[5246] Disjoined Max Retransmission to AP
   ```
-  看 `Disjoined` 後面的 reason。`Disjoined Image Download Success` 是 AP 升級後重開，屬正常流程；`Image Download Failed` 要查 TFTP/SFTP。同一 AP 之後出現 `Joined` 代表已恢復（`Joined` 字樣的原廠出處只有 `show wireless stats ap history` 的 Event 欄位，syslog 範例來自 Cisco Community）。
+  看 `Disjoined` 後面的 reason。`Disjoined Image Download Success` 是 AP 升級後重開，屬正常流程；`Image Download Failed` 要查 TFTP/SFTP。同一 AP 之後出現 `Joined` 代表已恢復（`Joined` 字樣的原廠出處只有 `show wireless stats ap history` 的 Event 欄位，syslog 範例來自 Cisco Community）。另一種原廠格式（FN63942）：`AP Event: AP Name: X Session-IP: ... CAPWAP DTLS session closed for AP, cause: DTLS handshake error`，沒有 `Disjoined` 與 MAC，常見於 AP/WLC 憑證過期。
 - AireOS：`%CAPWAP-3-DTLS_CLOSED_ERR`、`Did not receive the Join response`、`Bad certificate`（常見原因：AP/WLC 時間錯誤導致憑證無效 → `show time`、NTP）。
 - AP 授權：`AP Authorization failure` → AireOS `show auth-list`；9800 看 AP join policy / AAA。
 
@@ -65,6 +65,8 @@ Wi-Fi 問題也依 OSI 分層，但「鏈路」分成兩段：**client ↔ AP**�
 - [System Message Guide for Cisco IOS XE 17.15.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/17_xe/syslogs/17-15-x/b-system-message-guide-17-15-x.html)（AP_JOIN_DISJOIN severity 與格式）
 - [Upgrade Non-Homogeneous EWC Networks (Doc 221705)](https://www.cisco.com/c/en/us/support/docs/wireless/embedded-wireless-controller-on-catalyst-access-points/221705-upgrade-aps-in-non-homogeneous-ewc-netwo.html)（Disjoined log 範例）
 - [Cisco Wireless Global Use Access Points Deployment Guide](https://www.cisco.com/c/en/us/td/docs/wireless/access_point/technical-reference/global-use-ap-dg.html)（Disjoined log 範例）
+- [Understand and Troubleshoot CAPWAP Keepalives on Catalyst 9800 (Doc 226195, es_mx)](https://www.cisco.com/c/es_mx/support/docs/wireless/wireless-lan-controller-software/226195-understand-and-troubleshoot-capwap.html)（RA trace 中的 Disjoined 範例與 ap history 的 Joined）
+- [Field Notice FN63942](https://www.cisco.com/c/en/us/support/docs/field-notices/639/fn63942.html)（`CAPWAP DTLS session closed for AP` 範例）
 - [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)
 - [Catalyst 9800 Common Troubleshooting (Doc 213970)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/213970-catalyst-9800-wireless-controllers-commo.html)
 - [Understand the AP Join Process with the 9800 (Doc 221056)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9120axe-access-point/221056-understand-the-ap-join-process-with-the.html)

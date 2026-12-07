@@ -28,6 +28,8 @@ LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interfa
 %SECURITY-SSHD-4-INFO_FAILURE : Failed authentication attempt by user lab  from '192.168.122.1' on 'vty0'
 ```
 
+NTP 失去同步在 IOS XR 為 `%IP-IP_NTP-5-SYNC_LOSS : Synchronization lost : <peer> : <reason>`（severity 5，格式只有 Cisco Community 佐證）→ `show ntp associations`、`show ntp status`。
+
 登入失敗的 username 預設顯示為 unknown，7.10.1 起可用 `aaa display-login-failed-users` 顯示。
 
 ## 指令對照

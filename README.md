@@ -129,9 +129,11 @@ IOS XR 的 `ROUTING-OSPF` / `ROUTING-BGP` / `SECURITY-LOGIN` / `SECURITY-SSHD`�
 
 IOS / IOS XE 的 ILPOWER、EtherChannel、NTP 依 Catalyst System Message Guide（IOS 15.2(7)Ex 與 IOS XE 17.5.x）核對，修正了多個 severity 5 的失敗訊息（PoE class 無效、spare pair 錯誤、min-links 不足、EtherChannel 協定不符）原本只判 `[INFO]` 的問題，並補上 PoE / min-links / NTP 的恢復配對。
 
+最後兩項（NTP `SYNC_LOSS`、9800 `Joined` syslog 字樣）查遍 System Message Guide、IOS XR System Error Message Reference、TAC 文件與 field notice 仍無原廠範例：`SYNC_LOSS` 確認是 IOS XR 訊息，`Joined` 原廠只出現在 `show wireless stats ap history`；兩者維持 community 佐證，並把 Doc 226195、FN63942 的原廠 AP_JOIN_DISJOIN 原文加入 regression test。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
