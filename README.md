@@ -67,7 +67,7 @@ claude plugin marketplace add JeffSie180/cisco-skills
 claude plugin install cisco-skills@jeffsie180-cisco-skills
 ```
 
-以 plugin 安裝時 skill 名稱會加上前綴，例如 `/cisco-skills:cisco-log-verify`；之後用 `claude plugin update cisco-skills@jeffsie180-cisco-skills` 更新，或在 `/plugin` 面板中管理。
+以 plugin 安裝時 skill 名稱會加上前綴，例如 `/cisco-skills:cisco-log-verify`；之後用 `claude plugin update cisco-skills@jeffsie180-cisco-skills` 更新到最新 commit（重新啟動 Claude Code 後生效），或在 `/plugin` 面板中管理。
 
 **方式 B：只在這個專案使用**：在這個 repo 的根目錄開啟 Claude Code，`.claude/skills/` 會自動載入。
 
