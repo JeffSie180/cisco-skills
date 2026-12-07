@@ -3,6 +3,7 @@
 # and examples/claude.yml. Requires the Claude GitHub App and one repo secret: ANTHROPIC_API_KEY,
 # or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`, Pro / Max) -- see docs/setup.md.
 # /install-github-app in Claude Code does both. PRs from forks are skipped by the action by default.
+# Until a secret exists the Claude step is skipped, so PR checks stay green.
 name: claude
 
 on:
@@ -21,12 +22,15 @@ jobs:
       contents: read
       pull-requests: write
       id-token: write
+    env:
+      HAS_CLAUDE_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - uses: anthropics/claude-code-action@v1
+      - if: env.HAS_CLAUDE_SECRET == 'true'
+        uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -72,12 +76,15 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
+    env:
+      HAS_CLAUDE_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - uses: anthropics/claude-code-action@v1
+      - if: env.HAS_CLAUDE_SECRET == 'true'
+        uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
