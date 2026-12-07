@@ -290,6 +290,11 @@ SYSLOG_RULES = [
     # Doc 222539 (ASR punt policer): drops of punted packets, routine unless they keep growing; no 9800 doc found.
     (r"PUNT_INJECT", r"DROP_PUNT_CAUSE", None, "L3", "info",
      "送往 CPU 的封包被 punt policer 丟棄（例如 subnet broadcast）：單筆通常無影響，持續增加再查來源", []),
+    # CSCwc67885 (via BugZero mirror): replay alerts in bursts on a mobility tunnel, no impact; the AP CAPWAP case
+    # (dst_port 5246) seen on a real 9800-CL has no Cisco doc, so info with a "watch for disjoin" hint.
+    (r"DTLS", r"REPLAY_ERROR_DTLS", None, "L4", "info",
+     "DTLS anti-replay 丟棄重複或過舊 sequence 的封包：零星出現通常無影響（CSCwc67885）；同一來源大量出現或伴隨 AP disjoin / mobility down 再查",
+     ["show ap summary", "show wireless mobility summary"]),
     (r"CW_LIC", r"AP_AIR_STATE", None, "SYS", "info", "AP 授權狀態變更為 AIR（例行，未找到原廠文件）", []),
     # Seen on a real 9800-CL show tech; no Cisco doc found for the wording.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", r"turning off client throttling", "L4", "ok",
