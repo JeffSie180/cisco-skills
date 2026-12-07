@@ -147,6 +147,8 @@ MULTI_OS_REGRESS = {
     "w13_5clients_dot1x_plus_sessmgr.log": "HEALTHY",      # 5 clients x (DOT1X + SESSION_MGR) = 5 clients
     "w14_one_client_10_retries.log": "HEALTHY",            # one client retrying is not systemic
     "p02_ios_with_text_pct.log": "HEALTHY",
+    "n17_vpc_syslog_peerlink_restore.log": "HEALTHY",     # keepalive RECV_FAIL then RECV_SUCCESS
+    "a03_aireos_join_ok.log": "HEALTHY",                  # AP_DEL then Join Response for the same AP
 }
 for name, want in MULTI_OS_REGRESS.items():
     r = load(os.path.join("multi_os_regress", name))
@@ -174,6 +176,34 @@ RULE_REGRESS = [
 ]
 for name, text, want in RULE_REGRESS:
     got = verify.analyze(text)
+    assert got["verdict"] == want, (name, want, verify.render(got))
+
+# Recovery pairing: port-channel member admin shutdown, AireOS AP rejoin, vPC peer-keepalive.
+N = "2026 Dec  7 10:00:%02d N9K "
+PC_DOWN = N % 0 + "%ETH_PORT_CHANNEL-5-PORT_DOWN: port-channel10: Ethernet1/7 is down"
+ADMIN = N % 0 + "%ETHPORT-5-IF_DOWN_ADMIN_DOWN: Interface {if} is down (Administratively down)"
+LINKFAIL = N % 0 + "%ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/7 is down (Link failure)"
+KA = N % 30 + "%VPC-{sev}-PEER_KEEP_ALIVE_{dir}_{res}: In domain 10, vPC peer keep-alive {word}"
+AP = "*spamApTask7: Dec 07 10:00:%02d.000: "
+DTLS = AP % 0 + "%CAPWAP-3-DTLS_CLOSED_ERR: capwap_ac_sm.c:7095 {mac}: DTLS connection closed forAP 10:10:10:10 (5256)"
+JOIN = AP % 30 + "{mac} Join Response sent to 10.10.10.10:5256"
+MAC_A, MAC_B = "00:cc:fc:13:e5:e0", "00:cc:fc:13:e5:e1"
+PAIRING = [
+    ("member admin down after PORT_DOWN", [PC_DOWN, ADMIN.format(**{"if": "Ethernet1/7"})], "HEALTHY"),
+    ("member admin down before PORT_DOWN", [ADMIN.format(**{"if": "Ethernet1/7"}), PC_DOWN], "HEALTHY"),
+    ("member link failure", [PC_DOWN, LINKFAIL], "ISSUES FOUND"),
+    ("other member admin down", [PC_DOWN, ADMIN.format(**{"if": "Ethernet1/8"})], "ISSUES FOUND"),
+    ("keepalive fail only", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed")], "ISSUES FOUND"),
+    ("keepalive recv fail, send ok", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed"),
+                                      KA.format(sev=6, dir="SEND", res="SUCCESS", word="send is successful")], "ISSUES FOUND"),
+    ("keepalive recovered", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed"),
+                             KA.format(sev=6, dir="RECV", res="SUCCESS", word="receive is successful")], "HEALTHY"),
+    ("aireos same AP rejoins", [DTLS.format(mac=MAC_A), JOIN.format(mac=MAC_A)], "HEALTHY"),
+    ("aireos other AP joins", [DTLS.format(mac=MAC_A), JOIN.format(mac=MAC_B)], "ISSUES FOUND"),
+    ("aireos join then fails", [JOIN.format(mac=MAC_A), DTLS.format(mac=MAC_A)], "ISSUES FOUND"),
+]
+for name, lines, want in PAIRING:
+    got = verify.analyze("\n".join(lines))
     assert got["verdict"] == want, (name, want, verify.render(got))
 
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.

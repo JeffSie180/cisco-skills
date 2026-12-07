@@ -100,7 +100,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 - **IOS XR**：`PKT_INFRA-LINK` / `LINEPROTO`、`ROUTING-OSPF` / `BGP`、`SECURITY-LOGIN`，可解析 `RP/0/RP0/CPU0:` 前綴。
 - **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7；原廠只有 I / W 範例佐證，其餘依名稱推定）、`gi1/0/1` 介面名稱。
 - **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
-- **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員）先 down 後 up，會標成 `[RCVD]`；介面被 admin shutdown 時，line protocol down 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
+- **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員、vPC peer-keepalive）先 down 後 up，會標成 `[RCVD]`；介面或 port-channel 成員被 admin shutdown 時，line protocol down 與 `PORT_DOWN` 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
 - **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
 - **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor、IOS XR 格式）、`show spanning-tree`、`show aaa servers`；NX-OS `show interface`、`show interface brief`、`show vpc brief`；IOS XR `show ipv4 interface brief`。
 
@@ -117,7 +117,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 **多 OS 規則**（NX-OS、9800、AireOS、IOS XR、Cisco Business）另由 3 個獨立 agent 審查：
 
 1. 依 Nexus 9000 10.6(2)F System Messages Reference、Doc 119286、IOS XR Logging Services reference 逐條核對 mnemonic，修正了 NX-OS 例行 `IF_DOWN_*` 原因、PLATFORM / STP / L2FM 的恢復訊息、OSPF 中間狀態、IOS XR LINEPROTO admin down 等誤判。
-2. 用 70 組對抗輸入找出 10 個問題（RFC 3339 / RA trace 前綴被當成 hostname、`Vlan 1`、vPC domain ID 不符、巢狀括號、client-auth 以行數而非 client 計數、平台誤判等），修正 8 個；其餘 2 個（AireOS、vPC keepalive 恢復配對）列為限制。
+2. 用 70 組對抗輸入找出 10 個問題（RFC 3339 / RA trace 前綴被當成 hostname、`Vlan 1`、vPC domain ID 不符、巢狀括號、client-auth 以行數而非 client 計數、平台誤判等），全部修正（AireOS AP 與 vPC peer-keepalive 恢復配對為後續補上）。
 3. 依原廠文件審查各 OS reference，修正了 2960-X EoL 日期、IOS XR error-disable 與光模組指令、vPC graceful consistency check、Cisco Business TDR 會中斷 link 等內容。
 
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。

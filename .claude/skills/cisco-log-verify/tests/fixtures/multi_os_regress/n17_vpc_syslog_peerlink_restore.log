@@ -1,0 +1,2 @@
+2026 Dec  7 10:00:00 N9K-1 %VPC-2-PEER_KEEP_ALIVE_RECV_FAIL: In domain 10, VPC peer keep-alive receive has failed
+2026 Dec  7 10:00:30 N9K-1 %VPC-6-PEER_KEEP_ALIVE_RECV_SUCCESS: In domain 10, vPC peer keep-alive receive is successful

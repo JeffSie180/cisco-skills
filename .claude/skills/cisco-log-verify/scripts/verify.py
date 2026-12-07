@@ -143,6 +143,10 @@ SYSLOG_RULES = [
      ["show port-channel summary", "show port-channel compatibility-parameters"], "pcmember"),
     (r"ETH_PORT_CHANNEL", r".*", None, "L2", "issue", "Port-channel 狀態變化", ["show port-channel summary"]),
     # NX-OS vPC: mnemonics not in the readable part of the 10.6(2)F reference -> catch-all by severity
+    (r"VPC", r"PEER_KEEP_ALIVE\w*SUCCESS", None, "L2", "ok", "vPC peer-keepalive 已恢復", [], "vpcka"),
+    (r"VPC", r"PEER_KEEP_ALIVE\w*FAIL", None, "L2", "issue",
+     "vPC peer-keepalive 失敗：檢查 keepalive 路徑（常在 management VRF）；同時 peer-link down 有 dual-active 風險",
+     ["show vpc peer-keepalive", "show vpc brief"], "vpcka"),
     (r"VPC", r".*", None, "L2", "issue", "vPC 狀態異常（peer-link、keepalive 或 consistency）",
      ["show vpc brief", "show vpc peer-keepalive", "show vpc consistency-parameters global"]),
     (r"CDP", r"NATIVE_VLAN_MISMATCH", None, "L2", "issue", "Native VLAN 兩端不一致",
@@ -192,11 +196,11 @@ SYSLOG_RULES = [
       "show logging profile wireless filter mac <ap-mac>"], "ap"),
     (r"CAPWAP|LWAPP", r"DTLS_CLOSED_ERR", None, "L4", "issue",
      "AP DTLS 連線關閉（原因見訊息尾端，如 Regulatory Domain Mismatch、憑證/時間錯誤）",
-     ["show msglog", "debug capwap events enable", "show time"]),
+     ["show msglog", "debug capwap events enable", "show time"], "ap"),
     (r"CAPWAP|LWAPP", r"ERRORLOG", r"Go join a capwap controller", "L4", "info", "AP 開始尋找 WLC（例行訊息）", []),
     (r"CAPWAP|LWAPP", r"EVENTLOG|DHCP_OPTION_43|SENDJOIN", None, "L4", "info", "AP CAPWAP discovery/join 過程訊息", []),
     (r"CAPWAP|LWAPP|APMGR_TRACE_MESSAGE|CAPWAPAC_SMGR_TRACE_MESSAGE", r".*", None, "L4", "issue",
-     "AP / CAPWAP 異常", ["show ap summary", "show msglog"]),
+     "AP / CAPWAP 異常", ["show ap summary", "show msglog"], "ap"),
     (r"SESSION_MGR", r"FAIL", r"ACL Failure", "L7", "issue", "下載 ACL (dACL) 套用失敗：檢查 RADIUS 回傳的 ACL 與設備設定",
      ["show access-session", "show ip access-lists"]),
     (r"DOT1X|SESSION_MGR|MAB", r"FAIL", None, "L7", "info",
@@ -240,8 +244,10 @@ SYSLOG_RULES = [(re.compile(r"^(?:%s)$" % r[0]), re.compile(r"^(?:%s)" % r[1], r
                  r[7] if len(r) > 7 else None)
                 for r in SYSLOG_RULES]
 
-# Lines without a %TAG (AireOS debug / msglog text, Doc 119286): (regex, layer, cause, next commands)
-TEXT_RULES = [(re.compile(rx), lay, cause, cmds) for rx, lay, cause, cmds in [
+# Lines without a %TAG (AireOS debug / msglog text, Doc 119286): (regex, layer, cause, next commands[, status]).
+# All are paired by AP MAC, so an AP that later gets a Join Response is marked recovered.
+TEXT_RULES = [(re.compile(r[0]), r[1], r[2], r[3], r[4] if len(r) > 4 else "issue") for r in [
+    (r"Join Response sent", "L4", "WLC 已回覆 AP Join Response（AP join 成功）", [], "ok"),
     (r"Regulatory Domain Mismatch", "L1", "AP regulatory domain 與 WLC country 不符，AP 無法 join", ["show ap summary"]),
     (r"AP Authorization failure", "L7", "AP 不在 authorization list（AP auth-list / AAA AP policy）", ["show auth-list"]),
     (r"Did not receive the Join response", "L4", "AP 送出 Join Request 未收到回應：檢查 UDP 5246/5247 與路徑",
@@ -305,6 +311,9 @@ def _object(pair, msg, iface):
     if pair == "ap":
         mm = MAC.search(msg)
         return mm.group(1).lower() if mm else ""
+    if pair == "vpcka":  # receive and send directions recover separately
+        low = msg.lower()
+        return "peer-keepalive " + ("receive" if "receiv" in low else "send" if "send" in low else "")
     if pair == "pcmember":
         members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
         return members[0] if members else iface
@@ -334,10 +343,11 @@ def parse_syslog(line):
 
 
 def parse_text(line):
-    for rx, layer, cause, cmds in TEXT_RULES:
+    for rx, layer, cause, cmds, status in TEXT_RULES:
         if rx.search(line):
             mm = MAC.search(line)
-            return finding(layer, "issue", "text-match", cause, cmds, line, obj=mm.group(1).lower() if mm else "")
+            obj = mm.group(1).lower() if mm else ""
+            return finding(layer, status, "text-match", cause, cmds, line, obj=obj, pair="ap" if obj else None)
     return None
 
 
@@ -599,6 +609,15 @@ def flap_findings(findings):
             for (host, ifn), n in downs.items() if n >= FLAP_THRESHOLD]
 
 
+def _member_admin_down(findings, i, host, member):
+    """Is the link event nearest to findings[i] for this member an admin shutdown?
+    NX-OS may log PORT_DOWN before or after IF_DOWN_ADMIN_DOWN, so look forward first, then back."""
+    links = [j for j, f in enumerate(findings) if f["pair"] == "link" and f["host"] == host and f["interface"] == member]
+    after = [j for j in links if j > i]
+    j = after[0] if after else (links[-1] if links else None)
+    return j is not None and findings[j]["status"] == "info"
+
+
 def resolve_recovered(findings):
     """A paired down followed later by up (same device, family, object) is marked recovered.
     A lineproto down on an interface whose last link event is an admin shutdown is info."""
@@ -614,6 +633,9 @@ def resolve_recovered(findings):
             continue
         if f["pair"] == "lineproto" and (f["host"], f["interface"]) in admin:
             f["status"], f["cause"], f["next"] = "info", "介面被 shutdown，line protocol 隨之 down", []
+            continue
+        if f["pair"] == "pcmember" and _member_admin_down(findings, i, f["host"], f["object"]):
+            f["status"], f["cause"], f["next"] = "info", "Port-channel 成員被 shutdown（確認是否刻意）", []
             continue
         j = last[(f["host"], f["pair"], f["object"])]
         if j != i and findings[j]["status"] == "ok":

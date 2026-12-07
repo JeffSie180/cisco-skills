@@ -1,0 +1,2 @@
+*spamApTask7: Dec 07 10:00:00.000: %LWAPP-3-AP_DEL: spam_lrad.c:6142 00:cc:fc:13:e5:e0: Entry deleted for AP: 10.10.10.10 (5256) reason : Max Retransmissions Reached on a msgType.
+*spamApTask7: Dec 07 10:00:30.000: 00:cc:fc:13:e5:e0 Join Response sent to 10.10.10.10:5256
