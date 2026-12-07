@@ -195,9 +195,9 @@ PAIRING = [
     ("other member admin down", [PC_DOWN, ADMIN.format(**{"if": "Ethernet1/8"})], "ISSUES FOUND"),
     ("keepalive fail only", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed")], "ISSUES FOUND"),
     ("keepalive recv fail, send ok", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed"),
-                                      KA.format(sev=6, dir="SEND", res="SUCCESS", word="send is successful")], "ISSUES FOUND"),
+                                      KA.format(sev=5, dir="SEND", res="SUCCESS", word="send is successful")], "ISSUES FOUND"),
     ("keepalive recovered", [KA.format(sev=2, dir="RECV", res="FAIL", word="receive has failed"),
-                             KA.format(sev=6, dir="RECV", res="SUCCESS", word="receive is successful")], "HEALTHY"),
+                             KA.format(sev=5, dir="RECV", res="SUCCESS", word="receive is successful")], "HEALTHY"),
     ("aireos same AP rejoins", [DTLS.format(mac=MAC_A), JOIN.format(mac=MAC_A)], "HEALTHY"),
     ("aireos other AP joins", [DTLS.format(mac=MAC_A), JOIN.format(mac=MAC_B)], "ISSUES FOUND"),
     ("aireos join then fails", [JOIN.format(mac=MAC_A), DTLS.format(mac=MAC_A)], "ISSUES FOUND"),
@@ -225,6 +225,43 @@ for name, lines, want in TOPO_CASES:
     assert got["verdict"] == want, (name, want, verify.render(got))
     if want == "ISSUES FOUND":
         assert [f["source"] for f in issues(got)] == ["topo-detector"], (name, verify.render(got))
+
+# NX-OS vPC and OSPF syslog, message text from the N9K System Messages Reference 10.6(2)F (VPC)
+# and the N9K Routing Messages Reference 10.5(2)F (OSPF). Synthetic values, doc wording.
+def nx(*msgs):
+    return "\n".join("2026 Dec  7 10:00:%02d N9K-1 %s" % (i, m) for i, m in enumerate(msgs))
+NX_DOC = [
+    ("peer-link down", nx("%VPC-3-VPC_PEER_LINK_DOWN: VPC Peer-link is down"), "ISSUES FOUND"),
+    ("peer-link down then up", nx("%VPC-3-VPC_PEER_LINK_DOWN: VPC Peer-link is down",
+                                  "%VPC-5-VPC_PEER_LINK_UP: vPC Peer-link is up"), "HEALTHY"),
+    ("susp all then peer-link up", nx("%VPC-2-VPC_SUSP_ALL_VPC: Peer-link going down, suspending all vPCs on secondary.",
+                                      "%VPC-5-VPC_PEER_LINK_UP: vPC Peer-link is up"), "HEALTHY"),
+    ("vpc down", nx("%VPC-5-VPC_DOWN: vPC 20 is down (Peer-link is down)"), "ISSUES FOUND"),
+    ("vpc down then up", nx("%VPC-5-VPC_DOWN: vPC 20 is down (Peer-link is down)", "%VPC-5-VPC_UP: vPC 20 is up"), "HEALTHY"),
+    ("vpc 20 down, vpc 21 up", nx("%VPC-5-VPC_DOWN: vPC 20 is down (Peer-link is down)", "%VPC-5-VPC_UP: vPC 21 is up"), "ISSUES FOUND"),
+    ("peer vpc down then up", nx("%VPC-6-PEER_VPC_DOWN: Peer vPC 20 is down (vPC peer down)", "%VPC-6-PEER_VPC_UP: Peer vPC 20 is up"), "HEALTHY"),
+    ("global consistency fixed", nx("%VPC-3-GLOBAL_CONSISTENCY_FAILED: In domain 10, global configuration is not consistent (STP Mode inconsistent)",
+                                    "%VPC-5-GLOBAL_CONSISTENCY_SUCCESS: In domain 10, global configuration is consistent"), "HEALTHY"),
+    ("global consistency failed", nx("%VPC-3-GLOBAL_CONSISTENCY_FAILED: In domain 10, global configuration is not consistent (STP Mode inconsistent)"), "ISSUES FOUND"),
+    ("intf consistency fixed", nx("%VPC-3-INTF_CONSISTENCY_FAILED: In domain 10, VPC 20 configuration is not consistent (Compatibility check failed)",
+                                  "%VPC-5-INTF_CONSISTENCY_SUCCESS: In domain 10, vPC 20 configuration is consistent"), "HEALTHY"),
+    ("per-vlan fixed", nx("%VPC-4-VPC_PER_VLAN_CONSISTENCY_FAILED: Global consistency check for vPC failed for few vlans",
+                          "%VPC-6-VPC_PER_VLAN_CONSISTENCY_PASSED: Global Consistency check for vPC passed for all vlans"), "HEALTHY"),
+    ("orphan suspended", nx("%VPC-5-ORPHANPORT_SUSPEND: Orphan-port Ethernet1/9 is suspended"), "ISSUES FOUND"),
+    ("orphan resumed", nx("%VPC-5-ORPHANPORT_SUSPEND: Orphan-port Ethernet1/9 is suspended",
+                          "%VPC-5-ORPHANPORT_RESUME: Orphan-port Ethernet1/9 is removed from suspended"), "HEALTHY"),
+    ("peer unreachable", nx("%VPC-3-PEER_UNREACHABLE: Remote Switch Unreachable"), "ISSUES FOUND"),
+    ("role change only", nx("%VPC-4-VPC_ROLE_CHANGE: In domain 10, VPC role status has changed to Primary"), "HEALTHY"),
+    ("keepalive status", nx("%VPC-5-PEER_KEEP_ALIVE_STATUS: In domain 10, peer keep-alive status changed to peer-alive"), "HEALTHY"),
+    ("ospf nbrstate 2way", nx("%OSPF-5-NBRSTATE: Process 1, Nbr 10.1.1.2 on Ethernet1/3 from INIT to 2WAY, 2-Way received"), "HEALTHY"),
+    ("ospf nbrstate down", nx("%OSPF-5-NBRSTATE: Process 1, Nbr 10.1.1.2 on Ethernet1/3 from FULL to DOWN, Dead timer expired"), "ISSUES FOUND"),
+    ("ospf adjchange down then full", nx("%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.1.1.2 on Ethernet1/3 went DOWN",
+                                         "%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.1.1.2 on Ethernet1/3 went FULL"), "HEALTHY"),
+    ("ospf bfd down only", nx("%OSPF-5-BFD_DOWN: BFD state Down for 10.1.1.2 on Ethernet1/3 (area 0.0.0.0) BFD code 3"), "HEALTHY"),
+]
+for name, text, want in NX_DOC:
+    got = verify.analyze(text)
+    assert got["verdict"] == want, (name, want, verify.render(got))
 
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402

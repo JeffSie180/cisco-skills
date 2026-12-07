@@ -143,11 +143,38 @@ SYSLOG_RULES = [
      "Port-channel 成員 suspended（兩端 mode/speed/LACP 不一致）",
      ["show port-channel summary", "show port-channel compatibility-parameters"], "pcmember"),
     (r"ETH_PORT_CHANNEL", r".*", None, "L2", "issue", "Port-channel 狀態變化", ["show port-channel summary"]),
-    # NX-OS vPC: mnemonics not in the readable part of the 10.6(2)F reference -> catch-all by severity
-    (r"VPC", r"PEER_KEEP_ALIVE\w*SUCCESS", None, "L2", "ok", "vPC peer-keepalive 已恢復", [], "vpcka"),
-    (r"VPC", r"PEER_KEEP_ALIVE\w*FAIL", None, "L2", "issue",
+    # NX-OS vPC: N9K System Messages Reference 10.6(2)F (VPC Messages) and 9.2(4). Down/up pairs per object.
+    (r"VPC", r"PEER_KEEP_ALIVE_(?:RECV|SEND)_SUCCESS", None, "L2", "ok", "vPC peer-keepalive 已恢復", [], "vpcka"),
+    (r"VPC", r"PEER_KEEP_ALIVE_(?:RECV|SEND)_FAIL", None, "L2", "issue",
      "vPC peer-keepalive 失敗：檢查 keepalive 路徑（常在 management VRF）；同時 peer-link down 有 dual-active 風險",
      ["show vpc peer-keepalive", "show vpc brief"], "vpcka"),
+    (r"VPC", r"PEER_KEEP_ALIVE_STATUS|PEER_KEEP_ALIVE_\w+_INT_LATEST", None, "L2", "info", "vPC peer-keepalive 狀態訊息", []),
+    (r"VPC", r"VPC_PEER_LINK_UP", None, "L2", "ok", "vPC peer-link 已恢復 up", [], "vpcpeerlink"),
+    (r"VPC", r"VPC_PEER_LINK_DOWN|VPC_PEER_LINK_BRINGUP_FAILED|VPC_SUSP_ALL_VPC", None, "L2", "issue",
+     "vPC peer-link down 或無法建立：secondary 會 suspend 所有 vPC",
+     ["show vpc brief", "show port-channel summary", "show vpc peer-keepalive"], "vpcpeerlink"),
+    (r"VPC", r"VPC_UP", None, "L2", "ok", "vPC 已 up", [], "vpc"),
+    (r"VPC", r"VPC_DOWN|VPC_BRINGUP_FAILED", None, "L2", "issue", "vPC down（原因見括號）",
+     ["show vpc brief", "show vpc consistency-parameters vpc <id>"], "vpc"),
+    (r"VPC", r"PEER_VPC_UP", None, "L2", "ok", "Peer 端 vPC 已 up", [], "peervpc"),
+    (r"VPC", r"PEER_VPC_DOWN|PEER_VPC_BRINGUP_FAILED", None, "L2", "issue", "Peer 端 vPC down（原因見括號）",
+     ["show vpc brief"], "peervpc"),
+    (r"VPC", r"GLOBAL_CONSISTENCY_SUCCESS", None, "L2", "ok", "vPC global consistency 通過", [], "vpcglobal"),
+    (r"VPC", r"GLOBAL_CONSISTENCY_FAILED", None, "L2", "issue", "vPC global (Type-1) consistency 失敗",
+     ["show vpc consistency-parameters global"], "vpcglobal"),
+    (r"VPC", r"INTF_CONSISTENCY_SUCCESS", None, "L2", "ok", "vPC 介面 consistency 通過", [], "vpcintf"),
+    (r"VPC", r"INTF_CONSISTENCY_FAILED", None, "L2", "issue", "vPC 介面 consistency 失敗",
+     ["show vpc consistency-parameters vpc <id>"], "vpcintf"),
+    (r"VPC", r"VPC_PER_VLAN_CONSISTENCY_PASSED", None, "L2", "ok", "vPC per-VLAN consistency 通過", [], "vpcvlan"),
+    (r"VPC", r"VPC_PER_VLAN_CONSISTENCY_FAILED", None, "L2", "issue", "vPC per-VLAN consistency 失敗（部分 VLAN 被 suspend）",
+     ["show vpc consistency-parameters vlans"], "vpcvlan"),
+    (r"VPC", r"ORPHANPORT_RESUME", None, "L2", "ok", "Orphan port 解除 suspend", [], "orphan"),
+    (r"VPC", r"ORPHANPORT_SUSPEND", None, "L2", "issue", "Orphan port 被 suspend（peer-link down 或無 vPC role）",
+     ["show vpc orphan-ports", "show vpc brief"], "orphan"),
+    (r"VPC", r"PEER_UNREACHABLE|TRACK_INTFS_DOWN", None, "L2", "issue", "vPC peer 不可達或 tracked interface down",
+     ["show vpc brief", "show vpc peer-keepalive"]),
+    (r"VPC", r"VPC_ROLE_CHANGE|VPC_PEER_ROLE_CHANGE|VPC_ROLE_PREMPT", None, "L2", "info",
+     "vPC role 變更（通常是 peer 故障或重開的結果，請找同時間的根因事件）", ["show vpc role"]),
     (r"VPC", r".*", None, "L2", "issue", "vPC 狀態異常（peer-link、keepalive 或 consistency）",
      ["show vpc brief", "show vpc peer-keepalive", "show vpc consistency-parameters global"]),
     (r"CDP", r"NATIVE_VLAN_MISMATCH", None, "L2", "issue", "Native VLAN 兩端不一致",
@@ -160,13 +187,16 @@ SYSLOG_RULES = [
      ["show storm-control", "show spanning-tree"]),
     (r"DTP", r".*", None, "L2", "issue", "DTP 協商問題", ["show interfaces {if} switchport"]),
     # L3
-    # IOS/XE/XR: ADJCHG "from X to FULL"; NX-OS (community): ADJCHANGE "... went FULL|DOWN"
-    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", r"to FULL|went FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", [], "ospf"),
-    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", r"to DOWN|went DOWN", "L3", "issue", "OSPF adjacency 中斷",
+    # IOS/XE/XR: ADJCHG "from X to FULL"; NX-OS (N9K Routing Messages 10.5(2)F): ADJCHANGE "Nbr X on Y went Z",
+    # NBRSTATE "Process X, Nbr Y on Z from A to B, reason"
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE|NBRSTATE", r"to FULL|went FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", [], "ospf"),
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE|NBRSTATE", r"to DOWN|went DOWN", "L3", "issue", "OSPF adjacency 中斷",
      ["show ip ospf neighbor", "show ip ospf interface {if}"], "ospf"),
     # log-adjacency-changes detail logs INIT/2WAY/EXSTART steps; DROTHER peers legitimately stay 2WAY
-    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", None, "L3", "info", "OSPF adjacency 狀態轉換（中間狀態）；卡住時用 show 指令確認",
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE|NBRSTATE", None, "L3", "info", "OSPF adjacency 狀態轉換（中間狀態）；卡住時用 show 指令確認",
      ["show ip ospf neighbor"]),
+    (r"OSPF", r"BFD_DOWN", None, "L3", "info", "BFD 通知 OSPF neighbor down（對照同時間的 ADJCHANGE）",
+     ["show bfd neighbors", "show ip ospf neighbors"]),
     (r"OSPF(?:v3|V3)?", r"ERRRCV|BADAUTH|NOVALIDKEY", None, "L3", "issue",
      "OSPF 參數/認證不一致", ["show ip ospf interface {if}"]),
     (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", [], "eigrp"),
@@ -316,6 +346,11 @@ def _object(pair, msg, iface):
     if pair == "vpcka":  # receive and send directions recover separately
         low = msg.lower()
         return "peer-keepalive " + ("receive" if "receiv" in low else "send" if "send" in low else "")
+    if pair in ("vpcpeerlink", "vpcglobal", "vpcvlan"):
+        return pair
+    if pair in ("vpc", "peervpc", "vpcintf"):
+        vm = re.search(r"\bvPC (\d+)", msg, re.I)
+        return "vPC " + vm.group(1) if vm else ""
     if pair == "pcmember":
         members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
         return members[0] if members else iface

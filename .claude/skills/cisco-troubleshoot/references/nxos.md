@@ -48,6 +48,17 @@ show vpc consistency-parameters vlans
 | `Type-2 consistency status` | `success` | Type-2 不一致：vPC 不 suspend，但可能造成部分 VLAN 或功能異常 |
 | vPC 列 `Consistency` | `success` | `failed` + Reason（如 `Compatibility check failed`、`Peer-link is down`） |
 
+常見 vPC syslog（N9K System Messages Reference 10.6(2)F）：
+
+| 異常 | 恢復 |
+|---|---|
+| `%VPC-3-VPC_PEER_LINK_DOWN`、`%VPC-2-VPC_SUSP_ALL_VPC` | `%VPC-5-VPC_PEER_LINK_UP` |
+| `%VPC-2-PEER_KEEP_ALIVE_RECV_FAIL` / `SEND_FAIL` | `%VPC-5-PEER_KEEP_ALIVE_RECV_SUCCESS` / `SEND_SUCCESS` |
+| `%VPC-5-VPC_DOWN: vPC [dec] is down ([chars])` | `%VPC-5-VPC_UP` |
+| `%VPC-3-GLOBAL_CONSISTENCY_FAILED`、`%VPC-3-INTF_CONSISTENCY_FAILED` | `%VPC-5-GLOBAL_CONSISTENCY_SUCCESS`、`%VPC-5-INTF_CONSISTENCY_SUCCESS` |
+| `%VPC-4-VPC_PER_VLAN_CONSISTENCY_FAILED` | `%VPC-6-VPC_PER_VLAN_CONSISTENCY_PASSED` |
+| `%VPC-5-ORPHANPORT_SUSPEND` | `%VPC-5-ORPHANPORT_RESUME` |
+
 處置（需確認）：依 `consistency-parameters` 列出的差異讓兩台設定一致；**不要**同時在兩台 reload 或關 peer-link。
 
 ## L3 Network
@@ -59,7 +70,7 @@ show vpc consistency-parameters vlans
 | `show ip interface brief` | `show ip interface brief [vrf all]` |
 | `show standby brief` | `show hsrp brief` |
 
-OSPF log 格式（community 佐證）：`%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10.100.16.6 on Ethernet10/3 went DOWN`。
+OSPF log（N9K Routing Messages Reference 10.5(2)F）：`%OSPF-5-ADJCHANGE: Nbr [chars] on [chars] went [chars]`（adjacency 建立或中斷）；`%OSPF-5-NBRSTATE: Process [chars], Nbr [chars] on [chars] from [chars] to [chars], [chars]`（狀態轉換）；`%OSPF-5-BFD_DOWN`（BFD 通知 neighbor down）。實際 log 常見 `ospf-1 [7264] Nbr 10.100.16.6 on Ethernet10/3 went DOWN` 這種帶 process tag 與 pid 的形式。
 
 ## 系統
 
@@ -71,6 +82,7 @@ OSPF log 格式（community 佐證）：`%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10
 
 - [Troubleshoot Link Flap Issue on Nexus 9000 (Doc 221572)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/221572-troubleshoot-link-flap-issue-on-nexus-90.html)
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
-- [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
+- [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)（ETHPORT、VPC 等）
+- [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)（OSPF）
 - [Nexus 9000 Interfaces Configuration Guide, 10.6(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/interfaces/cisco-nexus-9000-series-nx-os-interfaces-configuration-guide-release-106x/m_configuring_basic_interface_parameters_93x.html)（errdisable recovery）
 - [Nexus 9000 Release Notes 清單](https://www.cisco.com/c/en/us/support/switches/nexus-9000-series-switches/products-release-notes-list.html)（10.6(4)M、10.6(3)F 等）
