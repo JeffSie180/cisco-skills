@@ -24,6 +24,10 @@
    ok L2 %LINEPROTO-5-UPDOWN Port-channel1
 == 10_span.txt | HEALTHY (0) | IOS / IOS XE
    info L2 show interfaces GigabitEthernet1/0/48
+== 111_mac_hex_fa.txt | ISSUES FOUND (2) | unknown
+   issue L2 %SW_MATM-4-MACFLAP_NOTIF Po21
+   info L7 %SESSION_MGR-5-FAIL Gi1/0/5
+   issue L2 %PM-4-ERR_DISABLE Fa0/16
 == 11_bgp_v6wrap.txt | ISSUES FOUND (1) | unknown
    issue L3 show ip bgp summary -
    ok L3 show ip bgp summary -

@@ -420,7 +420,7 @@ def _short_if(name):
 
 
 def _iface(text):
-    m = IF_NAME.search(text)
+    m = IF_NAME.search(MAC.sub("", text))  # MAC hex like fa16.3e00.0001 is not FastEthernet fa16
     return m.group(1) if m else ""
 
 
@@ -472,7 +472,7 @@ def _object(pair, msg, iface):
     if pair == "cloudm":
         return "cloud onboarding"
     if pair == "pcmember":
-        members = [i for i in IF_NAME.findall(msg) if not PORT_CHANNEL.match(i)]
+        members = [i for i in IF_NAME.findall(MAC.sub("", msg)) if not PORT_CHANNEL.match(i)]
         return members[0] if members else iface
     return iface
 

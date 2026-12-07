@@ -526,6 +526,11 @@ assert [(f["object"], f["status"]) for f in r["findings"]] == [("BVI10", "ok")],
 mf = "Dec  7 03:57:48.519: %SW_MATM-4-MACFLAP_NOTIF: Host 0200.5e00.0001 in vlan 20 is flapping between port Po21 and port Te1/1/8"
 r = verify.analyze("\n".join([mf, "CMD: 'show version' 11:21:26 GMT Mon Dec 7 2026", mf]))
 assert r["issue_count"] == 1, verify.render(r)
+# MAC hex "fa16" (e.g. OpenStack fa16.3e..) is not FastEthernet fa16: the real interface is reported.
+r = verify.analyze(mf.replace("0200.5e00.0001", "fa16.3e00.0001") + "\n"
+                   "Dec  7 03:58:00.000: %SESSION_MGR-5-FAIL: Switch 1 R0/0: sessmgrd: Authorization failed or unapplied "
+                   "for client (0200.fa16.0002) on Interface Gi1/0/5 AuditSessionID 0A0000000000000000000001\n")
+assert [f["interface"] for f in r["findings"]] == ["Po21", "Gi1/0/5"], verify.render(r)
 r = verify.analyze("%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down\n" * 2)
 assert r["issue_count"] == 2, verify.render(r)  # no timestamp: may be two events, keep both
 r = verify.analyze(
