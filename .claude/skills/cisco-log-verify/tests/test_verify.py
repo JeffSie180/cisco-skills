@@ -595,6 +595,16 @@ assert got == [("issue", "L2"), ("issue", "L2"), ("info", "L2"), ("recovered", "
                ("info", "L4")], got
 assert "theft" in r["findings"][1]["cause"] and "Wrong PSK" in r["findings"][0]["cause"]
 
+# OBFL failures older than 30 days before the capture (show clock, else the newest OBFL entry) are info, not the verdict.
+ob = "%s 10:00:00 %%IOSXE-2-DIAGNOSTICS_FAILED: R0/0: Diagnostics failed on module 1"
+r = verify.analyze("\n".join(["*11:21:26.123 TPE Mon Dec 7 2026", ob % "03/01/2024", ob % "11/30/2026"]))
+assert [f["status"] for f in r["findings"]] == ["info", "issue"] and r["issue_count"] == 1, verify.render(r)
+assert "不計入判定" in r["findings"][0]["cause"], r["findings"][0]
+r = verify.analyze("\n".join([ob % "03/01/2024", ob % "03/20/2024", ob % "11/30/2026"]))  # no show clock
+assert [f["status"] for f in r["findings"]] == ["info", "info", "issue"], verify.render(r)
+r = verify.analyze(ob % "13/45/2026")  # bad date: no crash, stays an issue
+assert r["issue_count"] == 1, verify.render(r)
+
 # C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
 r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
                    " 0x73FAF6C98000  0x73FAF6C986D7        1752  IData  R/W    libred_app_comm.so_data\n")

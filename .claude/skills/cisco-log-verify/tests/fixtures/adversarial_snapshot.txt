@@ -28,6 +28,10 @@
    issue L2 %SW_MATM-4-MACFLAP_NOTIF Po21
    info L7 %SESSION_MGR-5-FAIL Gi1/0/5
    issue L2 %PM-4-ERR_DISABLE Fa0/16
+== 112_obfl_stale.txt | ISSUES FOUND (2) | unknown
+   info L1 %IOSXE-2-PS_FAULT -
+   issue L1 %IOSXE-2-DIAGNOSTICS_FAILED -
+   issue L1 %IOSXE-2-PS_FAULT -
 == 11_bgp_v6wrap.txt | ISSUES FOUND (1) | unknown
    issue L3 show ip bgp summary -
    ok L3 show ip bgp summary -

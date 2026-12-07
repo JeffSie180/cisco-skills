@@ -1025,6 +1025,8 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
 
 HAS_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}")
 OBFL = re.compile(r"^(\d{2}/\d{2}/\d{4}) \d{2}:\d{2}:\d{2} %")
+SHOW_CLOCK = re.compile(r"^[*.]?(\d{1,2}:\d{2}:\d{2})\.\d+ \S+ [A-Z][a-z]{2} ([A-Z][a-z]{2}) +(\d{1,2}) (\d{4})\s*$")
+OBFL_STALE = timedelta(days=30)  # older OBFL issues than this (vs. the capture time) are history, not the verdict
 
 
 def detect_platforms(text):
@@ -1078,6 +1080,31 @@ def since_filter(logs, window):
     return kept, len(logs) - len(kept)
 
 
+def _capture_time(lines):
+    """When the capture was taken: newest `show clock` line, else the newest OBFL entry, else None."""
+    clocks = []
+    for l in lines:
+        m = SHOW_CLOCK.match(l.strip())
+        if m and m.group(2) in MONTHS:
+            try:
+                clocks.append(datetime.strptime("%s %s %s %s" % (m.group(4), m.group(2), m.group(3), m.group(1)),
+                                                "%Y %b %d %H:%M:%S"))
+            except ValueError:
+                pass
+    if clocks:
+        return max(clocks)
+    dated = [d for d in (_obfl_date(l) for l in lines) if d]
+    return max(dated, default=None)
+
+
+def _obfl_date(text):
+    m = OBFL.match(text)
+    try:
+        return datetime.strptime(m.group(1), "%m/%d/%Y") if m else None
+    except ValueError:  # 13/45/2026 in a damaged capture
+        return None
+
+
 def analyze(text, since=None):
     lines = text.splitlines()
     # show tech repeats syslog in "show history all": the same timestamped line is one event, not two
@@ -1092,10 +1119,15 @@ def analyze(text, since=None):
     if since:
         logs, skipped = since_filter(logs, since)
     findings = [f for f in (parse_syslog(l) for l in logs) if f]
+    now = _capture_time(lines)
     for f in findings:  # OBFL (show logging onboard) keeps entries from years ago: say so
         m = OBFL.match(f["evidence"])
         if m:
             f["cause"] = "OBFL 歷史紀錄（%s，非即時 log）：%s" % (m.group(1), f["cause"])
+            when = _obfl_date(f["evidence"])
+            if f["status"] == "issue" and now and when and when < now - OBFL_STALE:
+                f["status"] = "info"
+                f["cause"] += "（早於擷取時間 %d 天以上，不計入判定）" % OBFL_STALE.days
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)
