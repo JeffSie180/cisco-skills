@@ -1,0 +1,18 @@
+
+
+<snip>
+---------------------------------------------------------------------
+Ethernet 	VLAN Type Mode 		Status Reason 												Speed 				Port
+Interface 																																																					Ch #
+---------------------------------------------------------------------
+Eth1/1 				-- 	eth 	trunk 	up 				none 															10G (D) 		--
+Eth1/2 				-- 	eth 	routed down 		Link not connected 	auto(D) 		--
+Eth1/3 				-- 	eth 	routed up 				none 															10G (D) 		--
+Eth1/4 				-- 	eth	 routed down 		Link not connected 	auto	(D)	 --
+Eth1/5 				-- 	eth 	routed down 		Link not connected 	auto	(D)	 --
+Eth1/6 				-- 	eth 	routed down 		Link not connected 	auto	(D)	 --
+Eth1/7 				-- 	eth 	routed down		 Link not connected 	auto	(D)	 --
+Eth1/8 				-- 	eth 	routed down		 Link not connected 	auto	(D)	 --
+Eth1/9 				-- 	eth 	routed down		 Link not connected 	auto	(D)	 --
+Eth1/10 			-- 	eth 	routed down			Link not connected 	auto	(D)	 --
+<snip>

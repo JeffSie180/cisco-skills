@@ -133,11 +133,13 @@ IOS / IOS XE 的 ILPOWER、EtherChannel、NTP 依 Catalyst System Message Guide�
 
 NX-OS 計數器與 IOS XR brief 改以原廠範例輸出（`tests/fixtures/doc_show/`）核對：補上 `show interface counters errors` 表、`output error` / `input/output discard`、Stomped CRC（全為 stomped 時改指向上游，Doc 216239），以及 XR 沒有 `Vrf-Name` 欄的 4 欄格式與 `show ipv6 interface brief`（原本完全無法解析）。
 
-NX-OS `show interface brief` 與 `show ip interface brief` 依 Nexus 5500 Interfaces / Nexus 6000 Unicast Routing command reference 與 Doc 218333 的範例核對：補上 mgmt0、SVI（`Administratively down` 為 INFO、其他原因為 FAIL）、loopback 區段，`show interface status err-disabled`（NX-OS 的 `down ... errDisable` 格式，原本無法解析），`show ip interface` 的 `Interface status:` 格式，以及子介面 `Configuration Incomplete`。
+`show interface(s) counters errors` 再依 N9K Interfaces Configuration Guide 10.4（5 張表全列，`SQETest-Err` 為 `--`）、IOS Doc 12027 與 Catalyst 9000 Doc 225617 的範例核對：修正含 `--` 的整列被略過、全 0 的表判成 NO INPUT，`OutDiscards` / `Xmit-Err` 改為壅塞說明而非「查 duplex」。
+
+NX-OS `show interface brief` 與 `show ip interface brief` 依 Nexus 5500 Interfaces / Nexus 6000 Unicast Routing command reference 與 Doc 218333 的範例核對：補上 mgmt0、SVI（`Administratively down` 為 INFO、其他原因為 FAIL）、loopback 區段，`show interface status err-disabled`（NX-OS 的 `down ... errDisable` 格式，原本無法解析），`show ip interface` 的 `Interface status:` 格式，以及子介面 `Configuration Incomplete`；N9K 10.x 的 brief 格式另依 N9K Fundamentals Configuration Guide 10.1 的範例確認可正確解析。
 
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS brief 的原廠範例來自 Nexus 5500 / 6000 command reference 與 N9K Doc 218333，N9K 新版若欄位不同仍可能漏判；除 `tests/fixtures/doc_show/` 的原廠範例輸出外，測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：少數 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`，如 NTP `SYNC_LOSS`）或原廠文件只有非 syslog 的佐證（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；除 `tests/fixtures/doc_show/` 的原廠範例輸出外，測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
@@ -163,7 +165,8 @@ GitHub Actions（`.github/workflows/test.yml`）在每次 push 與 PR 以 Python
 - [Catalyst 9300 Release Notes, IOS XE 26.1.x](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/26-x/release_notes/ol-26-1-x-9300.html)
 - [Catalyst 9300 Release Notes, IOS XE 26.2.x](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/26-2/release_notes/ol-26-2-x-9300.html)
 - [System Message Guide for Cisco IOS XE 26.1.x](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/26_xe/syslogs/26-1-x/b-system-message-guide-26-1-x.pdf)
-- [Troubleshoot Switch Port and Interface Problems](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-6500-series-switches/12027-53.pdf)
+- [Troubleshoot Switch Port and Interface Problems](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-6500-series-switches/12027-53.pdf)（`show interfaces counters errors` 範例）
+- [Troubleshooting Network Latency and Packet Drops on Catalyst 9000 Switches (Doc 225617)](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9300-series-switches/225617-troubleshooting-network-latency-and.html)（`show interfaces counters errors` 範例）
 - [Recover Errdisable Port State on Cisco IOS Platforms](https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/69980-errdisable-recovery.html)
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)

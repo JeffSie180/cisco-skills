@@ -413,6 +413,19 @@ r = verify.analyze("GigabitEthernet1/0/1 is up, line protocol is up (connected)\
 assert causes(r) == [("GigabitEthernet1/0/1", "output")], causes(r)
 # synthetic: IOS counters (not errors) table must not be read as errors
 assert verify.analyze("Port   InOctets  InUcastPkts\nGi1/0/1   12345   100")["verdict"] == "NO INPUT"
+# counters errors from N9K Interfaces CG 10.4 (all 5 tables, "--" for SQETest-Err), IOS Doc 12027, C9K Doc 225617
+r = doc("n9k_104_counters_errors_full.txt")
+assert r["verdict"] == "HEALTHY" and len(by := [f for f in r["findings"] if f["status"] == "ok"]) == 5, verify.render(r)
+assert any("Giants" in f["cause"] for f in by)  # the row with "--" is still read
+for name in ("ios_12027_counters_errors_if.txt", "c9k_225617_counters_errors.txt"):
+    r = doc(name)
+    assert r["verdict"] == "HEALTHY" and r["findings"] and not issues(r), (name, verify.render(r))
+r = doc("ios_12027_counters_errors.txt")
+assert r["issue_count"] == 12 and causes(r, "ok") == [("Fa7/47", "Align-Err/FCS-Err/Xmit-Err/Rcv-Err/UnderSize/OutDiscards"),
+                                                      ("Fa8/7", "Align-Err/FCS-Err/Xmit-Err/Rcv-Err/UnderSize/OutDiscards")]
+od = [f for f in issues(r) if f["cause"].startswith("OutDiscards")]
+assert len(od) == 6 and all(f["layer"] == "L1/QoS" and "壅塞" in f["cause"] for f in od), verify.render(r)
+assert [f["layer"] for f in issues(r) if f["interface"] == "Fa8/3"] == ["L1", "L1"]  # Align-Err / Rcv-Err: cabling
 
 r = doc("xr_8k_sysmgmt_ipv4_brief.txt")  # 4 columns, no Vrf-Name
 assert r["platforms"] == ["IOS XR"] and r["verdict"] == "HEALTHY" and len(r["findings"]) == 3, verify.render(r)
@@ -436,6 +449,10 @@ r = doc("n5500_cr_show_int_brief_fex.txt")
 b = by_status(r)
 assert b["issue"] == ["Eth1/5.2"] and issues(r)[0]["layer"] == "L3", verify.render(r)
 assert {"Po100", "mgmt0", "Vlan1", "Vlan100", "Lo10", "Eth1/19", "Eth100/1/15"} <= set(b["ok"]), b
+r = doc("n9k_101_fund_show_int_brief.txt")  # N9K 10.1 Fundamentals CG: tab-separated, "routed" mode, "auto(D)"
+b = by_status(r)
+assert r["platforms"] == ["NX-OS"] and r["verdict"] == "HEALTHY", verify.render(r)
+assert b["ok"] == ["Eth1/1", "Eth1/3"] and len(b["info"]) == 8 and "Eth1/10" in b["info"], b
 r = doc("n5500_cr_show_int_status_errdis.txt")
 assert r["platforms"] == ["NX-OS"] and len(issues(r, "L2")) == 19 and "BPDUGuard" in issues(r)[0]["cause"], verify.render(r)
 r = doc("n9k_218333_show_ip_int_brief.txt")

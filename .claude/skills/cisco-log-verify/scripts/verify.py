@@ -451,9 +451,9 @@ COUNTER_RES = [
 ]
 # NX-OS "N Stomped CRC" (10.2(1)+): frames already corrupted upstream and forwarded cut-through (Doc 216239)
 STOMPED = re.compile(r"^(\d+) Stomped CRC\b")
-# `show interface(s) counters errors` tables (NX-OS Doc 216239; IOS uses the same column names)
+# `show interface(s) counters errors` tables: NX-OS Doc 216239 and N9K Interfaces CG 10.4; IOS Doc 12027, C9K Doc 225617
 ERR_TABLE_HDR = re.compile(r"^Port\s+((?:[A-Za-z][\w-]*\s*)+)$")
-ERR_TABLE_ROW = re.compile(r"^(\S+)((?:\s+\d+)+)\s*$")
+ERR_TABLE_ROW = re.compile(r"^(\S+)((?:\s+(?:\d+|--))+)\s*$")  # "--" = not supported (N9K SQETest-Err)
 CRC_LIKE = ("CRC", "input errors", "FCS-Err", "Align-Err", "Rcv-Err")
 ERR_COLS = {"Align-Err", "FCS-Err", "Xmit-Err", "Rcv-Err", "UnderSize", "OutDiscards", "Single-Col", "Multi-Col",
             "Late-Col", "Exces-Col", "Excess-Col", "Carri-Sen", "Runts", "Giants", "SQETest-Err", "Deferred-Tx",
@@ -572,15 +572,26 @@ def parse_show(lines):
         if m and err_cols and IF_NAME.match(m.group(1)):
             vals = m.group(2).split()
             if len(vals) == len(err_cols):
+                bad = False
                 for name, val in zip(err_cols, vals):
+                    if val == "--":
+                        continue
                     if name == "Stomped-CRC":
                         stomped[_short_if(m.group(1))] = int(val)
+                        bad = bad or int(val) > 0
                     elif int(val) > 0:
-                        f = finding("L1/QoS" if "Discard" in name else "L1", "issue", "show interface counters errors",
-                                    "%s = %s（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）" % (name, val),
-                                    ["show interface {if}", "show interface {if} transceiver details"], s, iface=m.group(1))
+                        bad = True
+                        # Doc 12027: OutDiscards / Xmit-Err = output buffer full (congestion, speed mismatch), not cabling
+                        congest = "Discard" in name or name == "Xmit-Err"
+                        f = finding("L1/QoS" if congest else "L1", "issue", "show interface counters errors",
+                                    "%s = %s（clear counters 後確認是否持續增加；%s）" % (name, val,
+                                    "多為壅塞或高速轉低速，查流量與 QoS" if congest else "先查 duplex，再換線/SFP"),
+                                    ["show interface {if}", "show interface {if} counters errors"], s, iface=m.group(1))
                         out.append(f)
                         crc_found.append((f, name, int(val)))
+                if not bad:
+                    out.append(finding("L1", "ok", "show interface counters errors",
+                                       "%s 皆為 0" % "/".join(err_cols), [], s, iface=m.group(1)))
                 continue
         m = STOMPED.match(s)
         if m and current_if:

@@ -1,0 +1,11 @@
+Router#show interfaces counters error
+Port        Align-Err    FCS-Err   Xmit-Err    Rcv-Err UnderSize OutDiscards
+Fa7/47              0          0          0          0         0           0
+Fa7/48              0          0          0          0         0     2871800
+Fa8/1               0          0          0          0         0     2874203
+Fa8/2             103          0          0        103         0     2878032
+Fa8/3             147          0          0        185         0           0
+Fa8/4             100          0          0        141         0     2876405
+Fa8/5               0          0          0          0         0     2873671
+Fa8/6               0          0          0          0         0           2
+Fa8/7               0          0          0          0         0           0
