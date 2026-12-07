@@ -152,6 +152,12 @@ hdr, _ = sanitize.sanitize("! Last configuration change at 13:19:07 UTC Wed Nov 
                            "ip ftp username jsmith\nsnmp-server user opsv3 GRP v3 auth sha AuthPw1 priv aes 128 PrivPw1\n")
 assert "jsmith" not in hdr and "opsv3" not in hdr and "AuthPw1" not in hdr and "PrivPw1" not in hdr, hdr
 
+glued, _ = sanitize.sanitize("hostname core-sw-7\nUsing bootflash:core-sw-7_crashinfo_RP\nSN: FOC1111AAAA\n"
+                             "subject-name CN=C9500-48Y4C_FOC1111AAAA_sdn\nDevice ID: dist-9.lab-acme.net\n"
+                             "dist-9.lab-acme.netTwe1/0/24  120 R S\nTwe1/0/7  To core-sw-7-1 connected\n")
+for real in ("core-sw-7", "FOC1111AAAA", "dist-9", "lab-acme"):
+    assert real not in glued, (real, glued)
+
 # --- consistency: same value maps the same everywhere; fresh mapping per run ---
 assert clean.count(maps["ipv4"]["198.51.100.2"]) >= 4
 again, _ = sanitize.sanitize(MIXED)

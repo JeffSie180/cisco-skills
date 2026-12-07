@@ -224,8 +224,12 @@ def global_names():
                 names.setdefault(real, f)
     if not names:
         return None, names
-    alt = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-    return re.compile(r"(?<![\w/-])(?:%s)(?![\w/-])" % alt), names
+    # "_" and "-" count as separators so HOST_crashinfo, CN=PID_SERIAL_x and HOST-1 are caught (longest name
+    # first keeps "Lab-Core" whole); a domain may run into the next column (show cdp neighbors: "sw1.corp.comTe1/1").
+    doms = maps.get("domain", {})
+    alt = "|".join(re.escape(n) + ("" if n in doms else "(?![A-Za-z0-9])")
+                   for n in sorted(names, key=len, reverse=True))
+    return re.compile(r"(?<![A-Za-z0-9])(?:%s)" % alt), names
 
 
 def sanitize(text):
