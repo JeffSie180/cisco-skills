@@ -32,6 +32,7 @@
 .claude-plugin/
 ├── plugin.json                     # Claude Code plugin manifest（skills 指向 .claude/skills/）
 └── marketplace.json                # 讓 repo 本身可當 marketplace 安裝
+evals/                              # claude plugin eval 的 eval suite（skill 觸發與回答品質）
 .claude/skills/
 ├── cisco-troubleshoot/
 │   ├── SKILL.md                    # 查修流程、安全規則、輸出格式、平台差異、原廠參考文件
@@ -102,7 +103,7 @@ python3 .claude/skills/cisco-log-verify/scripts/verify.py --json show_logging.tx
 ```
 PLATFORM: IOS / IOS XE
 ## L1 Physical
-[FAIL] show interfaces counters GigabitEthernet1/0/3 — CRC = 1490（clear counters 後確認是否持續增加；先查 duplex，再換線/SFP）
+[FAIL] show interfaces counters GigabitEthernet1/0/3 — CRC = 1490（先存一份目前輸出，經確認再 clear counters，之後比較是否持續增加；先查 duplex，再換線/SFP）
        evidence: 1532 input errors, 1490 CRC, 0 frame, 0 overrun, 0 ignored
        next: show interfaces GigabitEthernet1/0/3 counters errors
 ## L3 Network
@@ -170,13 +171,19 @@ NX-OS `show interface brief` 與 `show ip interface brief` 依 Nexus 5500 Interf
 python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 ```
 
-上述兩輪對抗輸入（共 110 組）放在 `tests/fixtures/adversarial/`，每組的判定與 findings 存成 `tests/fixtures/adversarial_snapshot.txt`；任何規則變動使結果不同時測試會失敗並印出 diff。確認新結果正確後重新產生：
+上述兩輪對抗輸入與之後補充的案例（第一輪 34 組、第二輪及補充 76 組，共 110 組）放在 `tests/fixtures/adversarial/`，每組的判定與 findings 存成 `tests/fixtures/adversarial_snapshot.txt`；任何規則變動使結果不同時測試會失敗並印出 diff。確認新結果正確後重新產生：
 
 ```bash
 UPDATE_SNAPSHOT=1 python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 ```
 
 GitHub Actions（`.github/workflows/test.yml`）在每次 push 與 PR 以 Python 3.9 與最新 3.x 執行測試。
+
+`evals/` 是 `claude plugin eval` 的 eval suite，檢查兩個 skill 是否在對的情境觸發、回答是否符合 SKILL.md 的規則（只給 read-only 指令、用對該 OS 的語法），並與沒裝 plugin 的結果比較。每次執行都會實際呼叫模型並產生費用，所以不放進 CI：
+
+```bash
+claude plugin eval . --runs 2 --no-publish --allow-tools Bash --max-cost-usd 10
+```
 
 新增判讀規則時，請在 `verify.py` 的 `SYSLOG_RULES` 或 `parse_show()` 修改，並同步新增 fixture 與 assert。規則表只放在 script 中，SKILL.md 不重複列出，避免兩邊不一致。
 

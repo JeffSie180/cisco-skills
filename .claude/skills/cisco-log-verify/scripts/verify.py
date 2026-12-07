@@ -506,7 +506,7 @@ def _counter_issue(name, val):
     buffer (congestion, fast-to-slow link), not cabling."""
     congest = "discard" in name.lower() or name in ("Xmit-Err", "output drops")
     return ("L1/QoS" if congest else "L1",
-            "%s = %s（clear counters 後確認是否持續增加；%s）" % (name, val,
+            "%s = %s（先存一份目前輸出，經確認再 clear counters，之後比較是否持續增加；%s）" % (name, val,
             "多為壅塞或高速轉低速，查流量與 QoS" if congest else "先查 duplex，再換線/SFP"))
 
 
