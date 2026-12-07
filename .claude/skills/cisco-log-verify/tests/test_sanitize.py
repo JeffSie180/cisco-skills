@@ -101,6 +101,20 @@ for kept in ("enable secret <removed>", "password <removed>", "snmp-server commu
 assert clean.count("<removed>") >= 10 and counts["secrets"] >= 10, counts
 assert "quit" in clean and "BEGIN CERTIFICATE" not in clean
 
+# --- banners: free text dropped, delimiters kept, config after the banner still processed ---
+b, _ = sanitize.sanitize("banner motd ^C\nAcme Corp NOC call 02-5555-0100\n  Authorized use only ^C\n"
+                         "banner login #Acme Lab#\nhostname core-sw-7\n")
+assert "Acme" not in b and "5555" not in b and "core-sw-7" not in b, b
+assert b.startswith("banner motd ^C\n<removed>\n^C\nbanner login #<removed>#\nhostname host"), b
+b, _ = sanitize.sanitize("banner exec %Acme\ninterface Gi1/0/1\n")  # never closed: keep the rest
+assert "Acme" not in b and "interface Gi1/0/1" in b, b
+# "%" / "#" delimiters: a syslog line or a prompt is not the closing delimiter, and nothing after them is lost
+b, _ = sanitize.sanitize("banner motd %\nAcme NOC\nhostname r1\n%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down\nsw1#\n")
+assert b.startswith("banner motd %<removed>%\n") and "%LINK-3-UPDOWN: Interface Gi1/0/1" in b, b  # no close: line only
+assert "hostname host" in b and b.rstrip().endswith("#"), b
+b, _ = sanitize.sanitize("banner login #\nAcme Lab\nsw1#show clock\nend of notice #\nhostname r1\n")
+assert "Acme" not in b and "sw1" not in b and "hostname host" in b and b.count("<removed>") == 1, b
+
 # --- IPv4: mapped to 10.x, masks / well-known values kept, last octet kept ---
 for real in ("198.51.100.1", "198.51.100.2", "203.0.113.9", "172.16.5.5", "192.0.2.50", "172.16.0.1"):
     assert real not in clean, real
