@@ -1,6 +1,6 @@
 # OSI 七層查修細節（Cisco IOS / IOS XE）
 
-**這是 IOS / IOS XE 的基準版本**。其他 OS 先看差異檔：[nxos.md](nxos.md)、[wireless.md](wireless.md)（9800 / AireOS）、[iosxr.md](iosxr.md)、[cbs.md](cbs.md)。傳統 IOS 15.2(7)E（如 Catalyst 2960-X）軟體支援已於 2025-08-31 結束，指令大致相同，但不會再有 bug / security fix。
+**這是 IOS / IOS XE 的基準版本**。其他 OS 先看差異檔：[nxos.md](nxos.md)、[wireless.md](wireless.md)（9800 / AireOS）、[iosxr.md](iosxr.md)、[cbs.md](cbs.md)。傳統 IOS 15.2E（如 Catalyst 2960-X）指令大致相同；2960-X 軟體維護已於 2023-10-31 結束，不再有 bug fix，security fix 與支援到 2027-10-31。
 
 每層格式：**症狀 → 指令 → 異常判讀 → 處置（需確認）**。處置欄的設定變更一律先給使用者確認。
 

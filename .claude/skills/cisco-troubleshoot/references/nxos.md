@@ -44,7 +44,7 @@ show vpc consistency-parameters vlans
 |---|---|---|
 | `Peer status` | `peer adjacency formed ok` | `peer link is down`：peer-link 斷，secondary 會 suspend 自己的 vPC |
 | `vPC keep-alive status` | `peer is alive` | keepalive 斷 + peer-link 斷 = 可能 dual-active |
-| `Configuration consistency status` | `success` | **Type-1** 不一致：vPC 被 suspend（流量中斷） |
+| `Configuration consistency status` | `success` | **Type-1** 不一致：vPC 被 suspend。graceful consistency check（預設開啟）時只 suspend secondary 的 vPC 成員，primary 仍轉送 |
 | `Type-2 consistency status` | `success` | Type-2 不一致：vPC 不 suspend，但可能造成部分 VLAN 或功能異常 |
 | vPC 列 `Consistency` | `success` | `failed` + Reason（如 `Compatibility check failed`、`Peer-link is down`） |
 
@@ -73,4 +73,4 @@ OSPF log 格式（community 佐證）：`%OSPF-5-ADJCHANGE: ospf-1 [7264] Nbr 10
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)
 - [Nexus 9000 Interfaces Configuration Guide, 10.6(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/interfaces/cisco-nexus-9000-series-nx-os-interfaces-configuration-guide-release-106x/m_configuring_basic_interface_parameters_93x.html)（errdisable recovery）
-- [Nexus 9000 NX-OS Release Notes 10.6(3)F](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/release-notes/cisco-nexus-9000-nxos-release-notes-1063sF.html)
+- [Nexus 9000 Release Notes 清單](https://www.cisco.com/c/en/us/support/switches/nexus-9000-series-switches/products-release-notes-list.html)（10.6(4)M、10.6(3)F 等）

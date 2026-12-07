@@ -5,7 +5,7 @@ Wi-Fi 問題也依 OSI 分層，但「鏈路」分成兩段：**client ↔ AP**�
 ## 版本與生命週期（查閱日 2026-12-06）
 
 - **Catalyst 9800**：IOS XE，最新 26.2.x。CLI 與 IOS XE 相同（`terminal length 0`、`show logging`），SKILL.md 的 IOS XE 安全規則全部適用。
-- **AireOS**（5520 / 8540 / 3504 / vWLC）：8.10 為最後一個 train，已 end-of-life，**security fix 已於 2025-01-30 結束**，TAC 支援到 2027-01-31。最後 build 版號來源不一致（8.10.190 vs 8.10.196），以 Cisco 官網為準。建議規劃遷移到 9800；查修時先確認是否已在最後 build。
+- **AireOS**（5520 / 8540 / 3504 / vWLC）：8.10 為最後一個 train，已 end-of-life，**security fix 已於 2025-01-30 結束**，TAC 支援到 2027-01-31。8.10.190.0 是最後排定版本，之後另出 8.10.196.0，TAC 目前推薦 8.10.196.0（Doc 200046）。建議規劃遷移到 9800；查修時先確認是否已在最後 build。
 
 ## CLI 差異
 

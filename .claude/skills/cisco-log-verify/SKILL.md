@@ -42,9 +42,12 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 只看到使用者貼的內容。沒有 `show logging` 的時間範圍資訊時，無法判斷事件是否仍在發生。
 - 計數器是累計值：非零不代表現在仍在發生，要 `clear counters` 後比較。
 - `show` parser 以 IOS / IOS XE 為主；NX-OS 支援 `show interface`、`show interface brief`、`show ip interface brief`、`show vpc brief`，IOS XR 支援 `show ipv4 interface brief`。NX-OS 計數器與 XR 欄位格式未對照原廠範例輸出逐欄核對；WLC 與 Cisco Business 只判讀 log，不判讀 `show`。
-- 未核對的 mnemonic：NX-OS 的 OSPF / VPC syslog、Cisco Business 的 `PORTSTATUS` 與 I/W/E 以外的字母、IOS XR `AUTHEN_FAIL`。這些規則依 community 或命名慣例推定。
+- 只有 community 佐證或未核對的規則：NX-OS 的 OSPF 與 VPC syslog（VPC 一律判 `[FAIL]`，keepalive 恢復訊息不會配對）、9800 `AP_JOIN_DISJOIN` 的 Joined / Disjoined 字樣、IOS XR `ROUTING-OSPF/BGP` 與 `AUTHEN_FAIL`、Cisco Business 的 F/A/C/N/D 字母。
 - AireOS 事件沒有恢復配對：`DTLS_CLOSED_ERR` 之後即使 AP 已成功 join，仍顯示 `[FAIL]`，要用 `show ap summary` 確認現況。
-- NX-OS `ETHPORT IF_DOWN_*` 只把 admin down、initializing 判為 `[INFO]`，其他原因一律 `[FAIL]`；若是預期的維運動作（例如改設定造成的短暫 down）請告訴使用者可忽略。
+- NX-OS `ETHPORT IF_DOWN_*`：admin down、initializing、設定變更、升級、模組移除等維運原因判為 `[INFO]`，其他原因（如 Link failure、HW failure）判為 `[FAIL]`。
+- Port-channel 成員被 admin shutdown 時，`%ETH_PORT_CHANNEL-5-PORT_DOWN` 仍判為 `[FAIL]`；請對照同一成員是否有 `IF_DOWN_ADMIN_DOWN`。
+- OSPF 只有轉到 DOWN 才判 `[FAIL]`；INIT / 2WAY / EXSTART 等中間狀態是 `[INFO]`，卡住與否要看 `show ip ospf neighbor`。
+- STP topology change 單筆也判 `[FAIL]`；偶發一次通常是正常的拓樸變化。
 - 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。

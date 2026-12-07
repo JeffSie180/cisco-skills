@@ -15,7 +15,7 @@ description: Cisco 網路查修（troubleshooting）專用流程，涵蓋 IOS、
 | 特徵 | OS | 細節檔 |
 |---|---|---|
 | `Cisco IOS XE Software`；Catalyst 9000、ISR 4000、C8000 | IOS XE | [osi-layers.md](references/osi-layers.md) |
-| `Cisco IOS Software` + `15.x`；2960-X 等舊機 | IOS | [osi-layers.md](references/osi-layers.md)（15.2(7)E 軟體支援已於 2025-08-31 結束） |
+| `Cisco IOS Software` + `15.x`；2960-X 等舊機 | IOS | [osi-layers.md](references/osi-layers.md)（2960-X：軟體維護已於 2023-10-31 結束，security fix 與 Last Date of Support 到 2027-10-31） |
 | `Cisco Nexus Operating System (NX-OS)`；log 有 `%ETHPORT-` | NX-OS | [nxos.md](references/nxos.md) |
 | `C9800`、`show wireless ...` 可用；log 有 `wncd`、`AP Event:` | 9800 WLC（IOS XE） | [wireless.md](references/wireless.md) + osi-layers.md |
 | `show sysinfo` 有 `Product Version 8.x`；prompt `(Cisco Controller) >` | AireOS WLC | [wireless.md](references/wireless.md) |
@@ -56,7 +56,7 @@ description: Cisco 網路查修（troubleshooting）專用流程，涵蓋 IOS、
 
 | 層 | 主要檢查 | 關鍵指令 |
 |---|---|---|
-| L1 Physical | link 狀態、cable、SFP/DOM、CRC、runts/giants、duplex、PoE、溫度/電源 | `show interfaces <if>`、`show interfaces status`、`show interfaces transceiver detail`、`test cable-diagnostics tdr`、`show power inline`、`show environment all` |
+| L1 Physical | link 狀態、cable、SFP/DOM、CRC、runts/giants、duplex、PoE、溫度/電源 | `show interfaces <if>`、`show interfaces status`、`show interfaces transceiver detail`、`test cable-diagnostics tdr`（會中斷 link，需確認）、`show power inline`、`show environment all` |
 | L2 Data Link | err-disabled、VLAN、trunk、STP、EtherChannel、port-security、MAC flap、CDP/LLDP | `show interfaces status err-disabled`、`show errdisable recovery`、`show vlan brief`、`show interfaces trunk`、`show spanning-tree`、`show etherchannel summary`、`show mac address-table` |
 | L3 Network | IP/mask、ARP、routing table、OSPF/EIGRP/BGP neighbor、HSRP/VRRP、重複 IP | `show ip interface brief`、`show ip route`、`show ip arp`、`show ip ospf neighbor`、`show ip eigrp neighbors`、`show ip bgp summary`、`show standby brief` |
 | L4 Transport | ACL 命中、NAT 轉譯、TCP/UDP port 可達、MTU/MSS | `show access-lists`、`show ip nat translations`、`show ip nat statistics`、`show tcp brief`、`ping <ip> size 1500 df-bit` |
@@ -88,11 +88,11 @@ L5–L7 在 router/switch 上可見的資訊有限，主要是「設備自身提
 | 項目 | IOS / IOS XE | NX-OS | IOS XR | AireOS | Cisco Business |
 |---|---|---|---|---|---|
 | Log | `show logging` | `show logging logfile` | `show logging` | `show msglog`、`show traplog` | `show logging`、`show logging file` |
-| err-disabled | `show interfaces status err-disabled` | `show interface status err-disabled` | 無同名機制 | — | `show errdisable interfaces` |
+| err-disabled | `show interfaces status err-disabled` | `show interface status err-disabled` | `show error-disable`（Ethernet OAM、UDLD 等觸發） | — | `show errdisable interfaces` |
 | OSPF neighbor | `show ip ospf neighbor` | `show ip ospf neighbors` | `show ospf neighbor` | — | — |
-| Log tag | `%FAC-SEV-MNEM` | `%FAC-SEV-MNEM`（`ETHPORT`、`ETH_PORT_CHANNEL`、`VPC`） | `node: proc[pid]: %GRP-FAC-SEV-MNEM` | `*task: ... %CAPWAP-3-...` 與純文字 | `%FAC-<字母>-Mnem`（W=4、I=6） |
+| Log tag | `%FAC-SEV-MNEM` | `%FAC-SEV-MNEM`（`ETHPORT`、`ETH_PORT_CHANNEL`、`VPC`） | `node: proc[pid]: %GRP-FAC-SEV-MNEM` | `*task: ... %CAPWAP-3-...` 與純文字 | `%FAC-<字母>-Mnem`（W=warning、I=informational） |
 
-**生命週期提醒**（查閱日 2026-12-06）：AireOS 8.10 已 end-of-life，security fix 於 2025-01-30 結束、TAC 支援到 2027-01-31（最後 build 8.10.190 或 8.10.196，原廠來源不一致），應規劃遷移至 9800；IOS 15.2(7)E 軟體支援 2025-08-31 結束。
+**生命週期提醒**（查閱日 2026-12-06）：AireOS 8.10 已 end-of-life，security fix 於 2025-01-30 結束、TAC 支援到 2027-01-31（8.10.190.0 為最後排定版本，之後另出 8.10.196.0，TAC 推薦 8.10.196.0），應規劃遷移至 9800；Catalyst 2960-X（IOS 15.2E）軟體維護 2023-10-31 結束，security fix 與 Last Date of Support 到 2027-10-31。
 
 ## References（原廠文件，查閱日 2026-12-06）
 
@@ -110,6 +110,7 @@ L5–L7 在 router/switch 上可見的資訊有限，主要是「設備自身提
 - [TDR for Cable Status (Catalyst 9000)](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/infra/tdr/tdr-for-cable-status.html)
 - [Catalyst 9300 Command Reference, IOS XE 17.18](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-18/command_reference/b_1718_9300_cr.html)
 - [Catalyst 2960-X Series support page](https://www.cisco.com/c/en/us/support/switches/catalyst-2960-x-series-switches/series.html)、[IOS 15.2(7)E EoL notice（Industrial IoT 系列）](https://www.cisco.com/c/en/us/products/collateral/switches/industrial-ethernet-5000-series-switches/ios-release-15-2-7e-industrial-iot-switches-eol.html)（EoS 日期依機型不同，以該機型頁面為準）
+- [Catalyst 2960-X EoS/EoL Notice](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-2960-x-series-switches/eos-eol-notice-c51-744432.html)
 - 其他 OS 的原廠文件列在各自的 references 檔（nxos.md、wireless.md、iosxr.md、cbs.md）。
 
 版本會更新：回答「最新版」相關問題前，先重新查 Cisco 官網，不要只依這份清單。

@@ -12,7 +12,7 @@
 ## Log
 
 - `show logging`（RAM）、`show logging file`（flash，重開機後仍在）。
-- Severity 用**字母**不是數字：
+- Severity 用**字母**不是數字。原廠 CLI guide 沒有字母對照表；I=informational、W=warning 有範例佐證，其餘依 severity 英文名稱首字母推定：
 
 | 字母 | F | A | C | E | W | N | I | D |
 |---|---|---|---|---|---|---|---|---|
@@ -30,10 +30,10 @@
 
 | 層 | 指令 |
 |---|---|
-| L1 | `show interfaces status`、`show interfaces counters`、`show cable-diagnostics` 系列（依機型） |
+| L1 | `show interfaces status`、`show interfaces counters`、`test cable-diagnostics tdr interface <if>`（**測試時該 port 會 down，需使用者確認**）後用 `show cable-diagnostics tdr` / `show cable-diagnostics cable-length` 看結果 |
 | L2 | `show errdisable interfaces`、`show vlan`、`show interfaces switchport <if>`、`show spanning-tree`、`show mac address-table` |
 | L3 | `show ip interface`、`show ip route`（L3 功能依機型與模式） |
-| L7 | `show login failures`（登入失敗）、`show ip ssh` 類指令（依版本） |
+| L7 | 登入失敗：啟用 `aaa logging login` 後看 `show logging`（Web UI 也有登入失敗計數）；SSH 相關指令依版本 |
 
 查不到 IOS 指令時，先 `?` 看該版本實際可用的指令，不要假設與 IOS 相同。
 

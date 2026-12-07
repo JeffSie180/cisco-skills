@@ -1,6 +1,6 @@
 # IOS XR（簡要）
 
-IOS XR 主要用在 SP router（ASR 9000、NCS 5500、Cisco 8000），不是 campus switch，此檔只列與 IOS 不同、查修會踩到的地方。最新版 26.2.1（查閱日 2026-12-06）。
+IOS XR 主要用在 SP router（ASR 9000、NCS 5500、Cisco 8000），不是 campus switch，此檔只列與 IOS 不同、查修會踩到的地方。查閱時（2026-12-07）release notes 已到 26.3.1（依平台不同），回答前先查最新清單。
 
 ## 安全與設定
 
@@ -29,11 +29,12 @@ LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interfa
 | BGP | `show ip bgp summary` | `show bgp ipv4 unicast summary` |
 | Route | `show ip route` | `show route` |
 | 模組/平台 | `show module` | `show platform` |
-| 光模組 | `show interfaces transceiver` | `show controllers <if> phy` |
+| 光模組 / DOM | `show interfaces transceiver` | `show controllers optics <R/S/I/P>`（ASR 9000 的 `show controllers <if> phy` 只看 Ethernet PHY） |
 
-沒有 IOS 那種 err-disable 機制；link 問題看 `show interfaces` 與 `show logging`。
+有 error-disable，但觸發來源較少（如 Ethernet OAM、UDLD）：`show error-disable`、`error-disable recovery cause ...`、`clear error-disable`（需確認）。一般 link 問題看 `show interfaces` 與 `show logging`。
 
 ## 參考
 
 - [Cisco 8000 System Monitoring Command Reference: Logging Services](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)
-- [NCS 5500 Release Notes, IOS XR 26.2.1](https://www.cisco.com/c/en/us/td/docs/routers/iosxr/release-notes/26xx/cisco-ncs5500-series-routers-release-notes-2621.html)
+- [IOS XR Release Notes 清單](https://www.cisco.com/c/en/us/support/ios-nx-os-software/ios-xr-software/products-release-notes-list.tab2.html)
+- [ASR 9000 Interface and Hardware Component Command Reference（error-disable）](https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/interfaces/command/reference/b-interfaces-hardware-component-cr-asr9000/b-interfaces-hardware-component-cr-ask9000_chapter_011.html)

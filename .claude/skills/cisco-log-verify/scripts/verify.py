@@ -55,6 +55,7 @@ SYSLOG_RULES = [
     (r"LINK", r"UPDOWN", r"changed state to down", "L1", "issue",
      "實體 link down：cable、SFP、對端關機或 shutdown",
      ["show interfaces {if}", "show interfaces transceiver detail", "show interfaces status"], "link"),
+    (r"LINEPROTO", r"UPDOWN", r"administratively down", "L2", "info", "介面被 shutdown，line protocol 隨之 down", []),
     (r"LINEPROTO", r"UPDOWN", r"changed state to up", "L2", "ok", "Line protocol 已恢復 up", [], "lineproto"),
     (r"LINEPROTO", r"UPDOWN", r"changed state to down", "L2", "issue",
      "Line protocol down：L1 訊號或 L2 keepalive/encapsulation 問題",
@@ -66,7 +67,7 @@ SYSLOG_RULES = [
     (r"LINK", r"UP$", None, "L1", "ok", "Link up", [], "link"),
     # NX-OS (10.6(2)F System Messages Reference): ETHPORT-5-IF_UP / IF_DOWN_*; generic PORT facility
     (r"ETHPORT|PORT", r"IF_UP", None, "L1", "ok", "介面 up", [], "link"),
-    (r"ETHPORT|PORT", r"IF_DOWN_ADMIN_DOWN", None, "L1", "info", "介面被 shutdown（確認是否刻意）", [], "link"),
+    (r"ETHPORT|PORT", r"IF_DOWN_(?:PARENT_|CHANNEL_)?ADMIN_DOWN", None, "L1", "info", "介面被 shutdown（確認是否刻意）", [], "link"),
     (r"ETHPORT", r"IF_DOWN_ERROR_DISABLED|IF_DOWN_CHANNEL_ERR_DISABLED|IF_DOWN_AGGR_PORT_FLAPS", None, "L2", "issue",
      "Port 進入 error-disabled（原因見訊息 Reason）",
      ["show interface status err-disabled", "show logging logfile | include {if}"], "link"),
@@ -75,6 +76,9 @@ SYSLOG_RULES = [
      "Port-channel 沒有運作中的成員，或成員被 suspended",
      ["show port-channel summary", "show interface {if}"], "link"),
     (r"ETHPORT", r"IF_DOWN_INITIALIZING", None, "L1", "info", "介面初始化中（link up 過程的暫態）", []),
+    (r"ETHPORT", r"IF_DOWN_(?:CFG_CHANGE|CHANNEL_MEMBERSHIP_UPDATE_IN_PROGRESS|UPGRADE_IN_PROGRESS|INTERFACE_REMOVED"
+     r"|MODULE_REMOVED|OFFLINE|VRF_UNUSABLE|RCF_IN_PROGRESS|NON_PARTICIPATING|INACTIVE)$", None, "L1", "info",
+     "介面因設定變更、升級、模組移除等維運動作 down（確認是否預期）", []),
     (r"ETHPORT|PORT", r"IF_DOWN", None, "L1", "issue", "實體 link down（原因見括號，如 Link failure）",
      ["show interface {if}", "show interface {if} transceiver details", "show logging logfile | include {if}"], "link"),
     (r"ETHPORT", r".*", None, "L1", "issue", "ETHPORT 事件", ["show interface {if}"]),
@@ -90,7 +94,9 @@ SYSLOG_RULES = [
     (r"(ENVMON|CMAN_THERMAL|PLATFORM[_-]ENV|ENVIRONMENT)", r".*", None, "L1", "issue",
      "環境告警：溫度、風扇或電源", ["show environment all"]),
     # NX-OS PLATFORM power / fan / temperature (10.6(2)F)
-    (r"PLATFORM", r"PS_OK", None, "L1", "ok", "電源供應器正常", []),
+    (r"PLATFORM", r"PS_OK|PS_FANOK|FAN_OK|FANMOD_FAN_OK|MOD_TEMP\w*OK|PS_RED_MODE_RESTORED", None, "L1", "ok",
+     "電源 / 風扇 / 溫度恢復正常", []),
+    (r"PLATFORM", r"PS_FOUND|FAN_DETECT|PS_STATUS|FAN_STATUS", None, "L1", "info", "電源 / 風扇偵測或狀態訊息", []),
     (r"PLATFORM", r"PS_|FAN|FAIL_REMOVED|MOD_TEMP", None, "L1", "issue", "環境告警：電源、風扇或溫度",
      ["show environment", "show module"]),
     # L2
@@ -102,17 +108,20 @@ SYSLOG_RULES = [
     (r"SPANTREE|STP", r"BLOCK_BPDUGUARD", None, "L2", "issue",
      "BPDU Guard 觸發：PortFast port 收到 BPDU（可能接了 switch）",
      ["show spanning-tree interface {if} detail", "show cdp neighbors {if}"]),
-    (r"SPANTREE|STP", r"(ROOTGUARD|LOOPGUARD)_UNBLOCK|UNBLOCK_CONSIST|VPC_PEER_LINK_INCONSIST_UNBLOCK", None, "L2", "ok",
+    (r"SPANTREE|STP", r"(ROOTGUARD|LOOPGUARD)_UNBLOCK|UNBLOCK_CONSIST|VPC_PEER_LINK_INCONSIST_UNBLOCK|DISPUTE_CLEARED"
+     r"|UNBLOCK_DETECTED_PVST_PEER|PVSTSIM_OK|BRIDGE_ASSURANCE_UNBLOCK|L2GW_BACKBONE_UNBLOCK", None, "L2", "ok",
      "STP 阻擋解除（Root/Loop Guard、port consistency 或 vPC peer-link 不一致已清除）", []),
+    (r"SPANTREE|STP", r"(ROOTGUARD|LOOPGUARD)_CONFIG_CHANGE", None, "L2", "info", "Root/Loop Guard 設定變更", []),
     (r"SPANTREE|STP", r"VPC_PEER_LINK_INCONSIST", None, "L2", "issue", "vPC peer-link 偵測到 STP 不一致，port 被阻擋",
      ["show vpc brief", "show spanning-tree inconsistentports"]),
     (r"SPANTREE|STP", r"ROOTGUARD|LOOPGUARD|RECV_PVID_ERR|BLOCK_PVID|RX_1QPVIDERR|RX_BLKPORTPVID|TX_BLKPORTPVID"
      r"|BLOCK_PORT_TYPE|RECV_1Q_NON_TRUNK|DISPUTE|BLOCK_DETECTED_PVST_PEER", None, "L2", "issue",
      "STP 保護機制觸發（Root/Loop Guard、PVID、port type 不一致或 dispute）",
      ["show spanning-tree inconsistentports", "show spanning-tree vlan <id>"]),
-    (r"STP", r"PORTSTATUS", None, "L2", "info", "STP port 狀態變化（CBS，unverified mnemonic）", []),
+    (r"STP", r"PORTSTATUS", None, "L2", "info", "STP port 狀態變化（CBS，community 佐證）", []),
     (r"SPANTREE|STP", r"TOPOTRAP|TOPO_CHANGE", None, "L2", "issue", "STP topology change",
      ["show spanning-tree detail | include ieee|occurr|from"]),
+    (r"L2FM", r"L2FM_MAC_FLAP_RE_ENABLE", None, "L2", "ok", "MAC flap 結束，重新啟用 MAC learning", []),
     (r"SW_MATM|L2FM", r"MACFLAP|L2FM_MAC_MOVE|L2FM_MAC_FLAP", None, "L2", "issue",
      "MAC flapping：同一 MAC 在多個 port 間跳動，疑似 L2 loop",
      ["show mac address-table address <mac>", "show spanning-tree"]),
@@ -148,8 +157,11 @@ SYSLOG_RULES = [
     # L3
     # IOS/XE/XR: ADJCHG "from X to FULL"; NX-OS (community): ADJCHANGE "... went FULL|DOWN"
     (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", r"to FULL|went FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", [], "ospf"),
-    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", None, "L3", "issue", "OSPF adjacency 中斷或未完成",
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", r"to DOWN|went DOWN", "L3", "issue", "OSPF adjacency 中斷",
      ["show ip ospf neighbor", "show ip ospf interface {if}"], "ospf"),
+    # log-adjacency-changes detail logs INIT/2WAY/EXSTART steps; DROTHER peers legitimately stay 2WAY
+    (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE", None, "L3", "info", "OSPF adjacency 狀態轉換（中間狀態）；卡住時用 show 指令確認",
+     ["show ip ospf neighbor"]),
     (r"OSPF(?:v3|V3)?", r"ERRRCV|BADAUTH|NOVALIDKEY", None, "L3", "issue",
      "OSPF 參數/認證不一致", ["show ip ospf interface {if}"]),
     (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", [], "eigrp"),
@@ -181,9 +193,12 @@ SYSLOG_RULES = [
     (r"CAPWAP|LWAPP", r"DTLS_CLOSED_ERR", None, "L4", "issue",
      "AP DTLS 連線關閉（原因見訊息尾端，如 Regulatory Domain Mismatch、憑證/時間錯誤）",
      ["show msglog", "debug capwap events enable", "show time"]),
+    (r"CAPWAP|LWAPP", r"ERRORLOG", r"Go join a capwap controller", "L4", "info", "AP 開始尋找 WLC（例行訊息）", []),
     (r"CAPWAP|LWAPP", r"EVENTLOG|DHCP_OPTION_43|SENDJOIN", None, "L4", "info", "AP CAPWAP discovery/join 過程訊息", []),
     (r"CAPWAP|LWAPP|APMGR_TRACE_MESSAGE|CAPWAPAC_SMGR_TRACE_MESSAGE", r".*", None, "L4", "issue",
      "AP / CAPWAP 異常", ["show ap summary", "show msglog"]),
+    (r"SESSION_MGR", r"FAIL", r"ACL Failure", "L7", "issue", "下載 ACL (dACL) 套用失敗：檢查 RADIUS 回傳的 ACL 與設備設定",
+     ["show access-session", "show ip access-lists"]),
     (r"DOT1X|SESSION_MGR|MAB", r"FAIL", None, "L7", "info",
      "單一 client 認證/授權失敗（大量出現才判為異常，見 client-auth 統計）",
      ["show access-session", "show logging profile wireless filter mac <client-mac>"]),
@@ -194,6 +209,8 @@ SYSLOG_RULES = [
     (r"(RADIUS|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
     (r"(RADIUS|TACACS|AAA)", r".*", None, "L7", "issue", "AAA server 不可達或認證失敗",
      ["show aaa servers"]),
+    # Cisco Business: %COPY-W-TRAP is logged on a successful copy/write (unverified against a CBS guide)
+    (r"COPY", r"TRAP", r"completed successfully", "SYS", "info", "檔案複製完成（例如 write / copy 存檔）", []),
     (r"SSHD?", r".*", None, "L7", "issue", "SSH 錯誤", ["show ip ssh", "show line vty 0 4"]),
     # IOS XR %SECURITY-LOGIN-6-AUTHEN_SUCCESS (Cisco 8000 logging reference); failure mnemonic unverified
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
@@ -229,6 +246,8 @@ TEXT_RULES = [(re.compile(rx), lay, cause, cmds) for rx, lay, cause, cmds in [
     (r"AP Authorization failure", "L7", "AP 不在 authorization list（AP auth-list / AAA AP policy）", ["show auth-list"]),
     (r"Did not receive the Join response", "L4", "AP 送出 Join Request 未收到回應：檢查 UDP 5246/5247 與路徑",
      ["show ap summary", "debug capwap events enable"]),
+    (r"Peer certificate verification failed|Certificate verified failed|does not include valid certificate", "L7",
+     "AP/WLC 憑證驗證失敗：檢查時間、憑證效期與 MIC/SSC", ["show time"]),
     (r"Bad certificate", "L7", "DTLS 憑證驗證失敗：檢查 WLC 時間與 AP/WLC 憑證效期", ["show time"]),
 ]]
 
@@ -237,7 +256,7 @@ IF_NAME = re.compile(
     r"\d+(?:/\d+)*(?:\.\d+)?"
     r"|(?:TwentyFiveGigE|FortyGigE|HundredGigE|FourHundredGigE)\d+(?:/\d+)*(?:\.\d+)?"
     r"|(?:Twe|Te|Tw|Fo|Hu|Gi|Fa|Ap|Po|Vl|Tu|Lo)\d+(?:/\d+)*(?:\.\d+)?"
-    r"|Port-channel\d+(?:\.\d+)?|Vlan\d+|Tunnel\d+|Loopback\d+|Serial\d+(?:/\d+)*(?::\d+)?"
+    r"|Port-channel\d+(?:\.\d+)?|Vlan ?\d+|Tunnel\d+|Loopback\d+|Serial\d+(?:/\d+)*(?::\d+)?"
     r"|(?:Dialer|Cellular|BDI|Virtual-Access|Multilink)\d+(?:/\d+)*(?:\.\d+)?"
     # NX-OS, IOS XR, Cisco Business / Catalyst 1200/1300 forms
     r"|(?:Eth|port-channel|loopback|nve|mgmt|Bundle-Ether|TenGigE|MgmtEth|tunnel-te)\d+(?:/[\w]+)*(?:\.\d+)?"
@@ -246,7 +265,7 @@ PORT_CHANNEL = re.compile(r"^(?:Port-channel|port-channel|Po|Bundle-Ether)\d", r
 MAC = re.compile(r"\b([0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}|[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})\b")
 
 FLAP_THRESHOLD = 3  # >= N down events on one interface in the input = flapping
-CLIENT_FAIL_THRESHOLD = 10  # >= N client 802.1X/MAB failures on one device = systemic, not one bad client
+CLIENT_FAIL_THRESHOLD = 10  # >= N distinct clients failing 802.1X/MAB on one device = systemic, not one bad client
 
 
 def _iface(text):
@@ -265,14 +284,17 @@ _PREFIX_NOISE = re.compile(r"^(?:<\d+>)?[*.]?(?:\d+(?::\d+)+(?:\.\d+)?:?|\d+:?|[
                            r"|:|\d{1,2}-[A-Z][a-z]{2}-\d{4}"          # CBS date 01-Jan-2010
                            r"|\S+\[\d+\]:?"                            # IOS XR process[pid]:
                            r"|\w*Task\d*:"                              # AireOS *spamApTask7:
-                           r"|\{[^}]*\}\{\d+\}:)$")                     # 9800 {wncd_x_R0-0}{1}:
+                           r"|\{[^}]*\}\{\d+\}:"                        # 9800 {wncd_x_R0-0}{1}:
+                           r"|\d{4}-\d{2}-\d{2}T\S+|\d{4}/\d{2}/\d{2}"     # ISO-8601 / RA trace dates
+                           r"|\[[^\]]*\]:?|\(\w+\):)$")                   # RA trace [errmsg] [21974]: (note):
 _XR_NODE = re.compile(r"(?:^|(?<=\s))[A-Z]{2,3}/\d+/[^\s:]+:")       # RP/0/RP0/CPU0: (a card, not a device)
 NEIGHBOR = re.compile(r"\b(?:Nbr|[Nn]eighbor)\s+([0-9A-Fa-f.:]+[0-9A-Fa-f])")
 
 
 def _host(prefix):
     # shortcut: an all-caps 3-4 letter hostname is taken as a time zone and ignored; fine for typical names.
-    return " ".join(t for t in _XR_NODE.sub(" ", prefix).split() if not _PREFIX_NOISE.match(t))
+    toks = [t for t in _XR_NODE.sub(" ", prefix).split() if not _PREFIX_NOISE.match(t)]
+    return " ".join(dict.fromkeys(toks))  # relay + device often repeat the same hostname
 
 
 def _object(pair, msg, iface):
@@ -323,7 +345,7 @@ def parse_text(line):
 
 SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down)(?: \(([^)]+)\))?, line protocol is (up|down)(?: \(([^)]+)\))?")
 # NX-OS: "Ethernet1/14 is down (errDisabled)" / "Ethernet1/1 is up" (no ", line protocol is")
-NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \(([^)]+)\))?\s*$")
+NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \((.+)\))?\s*$")
 NX_INFO_REASONS = ("link not connected", "administratively down", "sfp not inserted", "xcvr not inserted")
 COUNTER_RES = [
     (re.compile(r"(\d+) input errors, (\d+) CRC"), ("input errors", "CRC")),
@@ -474,7 +496,7 @@ def parse_show(lines):
         m = VPC_KV.match(s)
         if m:
             key, val = m.groups()
-            ok = any(val.lower().startswith(x) for x in VPC_OK)
+            ok = val.lower() in VPC_OK
             out.append(finding("L2", "ok" if ok else "issue", "show vpc brief", "%s: %s" % (key, val),
                                [] if ok else ["show vpc consistency-parameters global", "show vpc peer-keepalive"], s))
             continue
@@ -603,11 +625,16 @@ CLIENT_FAIL = re.compile(r"^%(DOT1X|SESSION_MGR|MAB)-\d-FAIL")
 
 
 def client_fail_findings(findings):
-    counts = Counter(f["host"] for f in findings if CLIENT_FAIL.match(f["source"]))
+    clients = {}
+    for f in findings:
+        if CLIENT_FAIL.match(f["source"]):
+            mm = MAC.search(f["evidence"])
+            clients.setdefault(f["host"], set()).add(mm.group(1).lower() if mm else f["evidence"])
+    counts = {h: len(c) for h, c in clients.items()}
     return [finding("L7", "issue", "client-auth",
-                    "大量 client 認證/授權失敗（%d 筆）：檢查 RADIUS 可達性、憑證與 EAP timeout" % n,
+                    "大量 client 認證/授權失敗（%d 個 client）：檢查 RADIUS 可達性、憑證與 EAP timeout" % n,
                     ["show aaa servers", "show logging profile wireless filter mac <client-mac>", "show access-session"],
-                    "%s%d client auth failures" % (host + " " if host else "", n), host=host)
+                    "%s%d distinct clients failed auth" % (host + " " if host else "", n), host=host)
             for host, n in counts.items() if n >= CLIENT_FAIL_THRESHOLD]
 
 
@@ -617,7 +644,7 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
     ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"),
     ("Catalyst 9800 WLC (IOS XE)", r"C9800|%CAPWAPAC_SMGR|\{wncd_"),
     ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|Cisco Controller"),
-    ("Cisco Business / Catalyst 1200/1300", r"%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]"),
+    ("Cisco Business / Catalyst 1200/1300", r"(?:^|[\s:])%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]\w*:"),
     ("IOS XE", r"Cisco IOS XE Software"),
     ("IOS / IOS XE", r"%LINK-\d-UPDOWN|%LINEPROTO-\d-|, line protocol is|Cisco IOS Software"),
 ]]

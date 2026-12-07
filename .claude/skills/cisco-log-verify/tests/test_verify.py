@@ -135,6 +135,47 @@ assert has(r, "L1", "link down") and has(r, "L3", "BGP") and len(issues(r, "L2")
 r = load("cbs_issues.log")
 assert any(f["interface"] == "gi1/0/8" and f["source"] == "flap-detector" for f in r["findings"])
 
+# Multi-OS regressions found by the independent adversarial review (synthetic inputs).
+MULTI_OS_REGRESS = {
+    "c07_vlan_down_up.log": "HEALTHY",                     # CBS "Vlan 1" pairs down/up
+    "c08_copy_trap.log": "HEALTHY",                        # CBS %COPY-W-TRAP success is info
+    "n15_rfc3339_prefix.log": "HEALTHY",                   # ISO-8601 relay timestamp is not a hostname
+    "n19_vpc_domainid_mismatch.txt": "ISSUES FOUND",       # "peer is alive, but domain IDs do not match"
+    "n21_show_int_suspended_nested.txt": "ISSUES FOUND",   # nested "(suspended(no LACP PDUs))"
+    "w10_ra_trace_rejoin_other_instance.log": "HEALTHY",   # RA trace prefix is not a hostname
+    "w11_ra_dot1x_10_two_wncd.log": "ISSUES FOUND",        # 10 clients across two wncd instances
+    "w13_5clients_dot1x_plus_sessmgr.log": "HEALTHY",      # 5 clients x (DOT1X + SESSION_MGR) = 5 clients
+    "w14_one_client_10_retries.log": "HEALTHY",            # one client retrying is not systemic
+    "p02_ios_with_text_pct.log": "HEALTHY",
+}
+for name, want in MULTI_OS_REGRESS.items():
+    r = load(os.path.join("multi_os_regress", name))
+    assert r["verdict"] == want, (name, want, verify.render(r))
+assert not any("Cisco Business" in p for p in load(os.path.join("multi_os_regress", "p02_ios_with_text_pct.log"))["platforms"])
+
+# Rules corrected by the independent mnemonic review (N9K 10.6(2)F, Doc 119286, XR logging reference).
+RULE_REGRESS = [
+    ("nxos cfg change", "2026 Dec  7 10:00:00 N9K %ETHPORT-5-IF_DOWN_CFG_CHANGE: Interface Ethernet1/1 is down(Config change)", "HEALTHY"),
+    ("nxos parent admin", "2026 Dec  7 10:00:00 N9K %ETHPORT-5-IF_DOWN_PARENT_ADMIN_DOWN: Interface Ethernet1/1.10 is down (Parent interface down)", "HEALTHY"),
+    ("nxos link failure", "2026 Dec  7 10:00:00 N9K %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/1 is down (Link failure)", "ISSUES FOUND"),
+    ("nxos fan ok", "2026 Dec  7 10:00:00 N9K %PLATFORM-2-FAN_OK: Fan module 1 ok", "HEALTHY"),
+    ("nxos temp ok", "2026 Dec  7 10:00:00 N9K %PLATFORM-2-MOD_TEMPOK: Module 1 temperature normal", "HEALTHY"),
+    ("nxos ps found", "2026 Dec  7 10:00:00 N9K %PLATFORM-5-PS_FOUND: Power supply 1 found", "HEALTHY"),
+    ("nxos ps fail", "2026 Dec  7 10:00:00 N9K %PLATFORM-2-PS_FAIL: Power supply 2 failed or shut down", "ISSUES FOUND"),
+    ("stp dispute cleared", "2026 Dec  7 10:00:00 N9K %STP-2-DISPUTE_CLEARED: Dispute resolved for port Ethernet1/1 on VLAN0010.", "HEALTHY"),
+    ("stp rootguard cfg", "2026 Dec  7 10:00:00 N9K %STP-2-ROOTGUARD_CONFIG_CHANGE: Root guard enabled on port Ethernet1/1.", "HEALTHY"),
+    ("l2fm re-enable", "2026 Dec  7 10:00:00 N9K %L2FM-2-L2FM_MAC_FLAP_RE_ENABLE_LEARN: Re-enabling learning in vlan 10", "HEALTHY"),
+    ("ospf 2way detail", "*Dec  7 10:00:00.000: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on Gi0/0 from INIT to 2WAY, 2-Way Received", "HEALTHY"),
+    ("ospf down", "*Dec  7 10:00:00.000: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on Gi0/0 from FULL to DOWN, Neighbor Down: Dead timer expired", "ISSUES FOUND"),
+    ("xr lineproto admin", "RP/0/RP0/CPU0:Jun 29 14:05:57.732 : ifmgr[176]: %PKT_INFRA-LINEPROTO-5-UPDOWN : Line protocol on Interface tunnel-te1, changed state to Administratively Down", "HEALTHY"),
+    ("aireos go join", "%CAPWAP-3-ERRORLOG: Go join a capwap controller", "HEALTHY"),
+    ("aireos cert", "*spamApTask0: Jun 28 11:52:06.536: Peer certificate verification failed 00:cc:fc:13:e5:e0", "ISSUES FOUND"),
+    ("9800 dacl", "*Dec  7 10:00:00.000: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1345) on Interface capwap_90800003 AuditSessionID 1 Failure Reason: ACL Failure", "ISSUES FOUND"),
+]
+for name, text, want in RULE_REGRESS:
+    got = verify.analyze(text)
+    assert got["verdict"] == want, (name, want, verify.render(got))
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")

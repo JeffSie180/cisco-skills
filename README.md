@@ -98,7 +98,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 - **NX-OS**：`ETHPORT` link / err-disable / port-channel 成員、`ETH_PORT_CHANNEL`、STP（含 vPC peer-link inconsistency）、`L2FM` MAC move、`PLATFORM` 電源/風扇/溫度、`SYSMGR`、OSPF `ADJCHANGE`。
 - **無線**：9800 `AP_JOIN_DISJOIN`（依 AP MAC 配對 Joined 恢復）、`DOT1X` / `SESSION_MGR` FAIL（同一設備 ≥ 10 筆才判異常）；AireOS `CAPWAP` DTLS 錯誤與純文字 join 失敗訊息。
 - **IOS XR**：`PKT_INFRA-LINK` / `LINEPROTO`、`ROUTING-OSPF` / `BGP`、`SECURITY-LOGIN`，可解析 `RP/0/RP0/CPU0:` 前綴。
-- **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7）、`gi1/0/1` 介面名稱。
+- **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7；原廠只有 I / W 範例佐證，其餘依名稱推定）、`gi1/0/1` 介面名稱。
 - **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
 - **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員）先 down 後 up，會標成 `[RCVD]`；介面被 admin shutdown 時，line protocol down 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
 - **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
@@ -114,9 +114,15 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 找到的問題均已修正並加入 regression test。
 
-**NX-OS、9800、AireOS、IOS XR、Cisco Business 規則尚未經獨立審查**：只用各一組「有問題」與「正常必須判 HEALTHY」的 fixture 驗證，log 格式取自原廠文件範例，但規則與 fixture 由同一人撰寫。
+**多 OS 規則**（NX-OS、9800、AireOS、IOS XR、Cisco Business）另由 3 個獨立 agent 審查：
 
-限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或依命名慣例推定（NX-OS OSPF / VPC syslog、Cisco Business `PORTSTATUS`、IOS XR `AUTHEN_FAIL`）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+1. 依 Nexus 9000 10.6(2)F System Messages Reference、Doc 119286、IOS XR Logging Services reference 逐條核對 mnemonic，修正了 NX-OS 例行 `IF_DOWN_*` 原因、PLATFORM / STP / L2FM 的恢復訊息、OSPF 中間狀態、IOS XR LINEPROTO admin down 等誤判。
+2. 用 70 組對抗輸入找出 10 個問題（RFC 3339 / RA trace 前綴被當成 hostname、`Vlan 1`、vPC domain ID 不符、巢狀括號、client-auth 以行數而非 client 計數、平台誤判等），修正 8 個；其餘 2 個（AireOS、vPC keepalive 恢復配對）列為限制。
+3. 依原廠文件審查各 OS reference，修正了 2960-X EoL 日期、IOS XR error-disable 與光模組指令、vPC graceful consistency check、Cisco Business TDR 會中斷 link 等內容。
+
+修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
+
+限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（NX-OS OSPF / VPC syslog、9800 `AP_JOIN_DISJOIN` 字樣、IOS XR `ROUTING-*` 與 `AUTHEN_FAIL`，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 

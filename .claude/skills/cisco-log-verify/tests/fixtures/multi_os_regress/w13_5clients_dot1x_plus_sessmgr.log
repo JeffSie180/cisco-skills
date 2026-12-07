@@ -1,0 +1,10 @@
+*Dec  7 10:11:01.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1301) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E01
+*Dec  7 10:11:01.500: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1301) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E01
+*Dec  7 10:11:02.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1302) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E02
+*Dec  7 10:11:02.500: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1302) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E02
+*Dec  7 10:11:03.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1303) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E03
+*Dec  7 10:11:03.500: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1303) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E03
+*Dec  7 10:11:04.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1304) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E04
+*Dec  7 10:11:04.500: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1304) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E04
+*Dec  7 10:11:05.000: %DOT1X-5-FAIL: Chassis 1 R0/0: sessmgrd: Authentication failed for client (0874.0277.1305) with reason (Timeout) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E05
+*Dec  7 10:11:05.500: %SESSION_MGR-5-FAIL: Chassis 1 R0/0: sessmgrd: Authorization failed or unapplied for client (0874.0277.1305) on Interface capwap_90800003 AuditSessionID 34AD580A0000000E7FFA4E05
