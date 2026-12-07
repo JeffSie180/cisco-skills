@@ -1,0 +1,1 @@
+Dec  6 10:00:01.123: %HSRP-5-STATECHANGE: Vlan10 Grp 10 state Active -> Speak

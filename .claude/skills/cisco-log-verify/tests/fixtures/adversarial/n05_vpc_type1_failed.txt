@@ -1,0 +1,8 @@
+vPC domain id                     : 10
+Peer status                       : peer adjacency formed ok
+vPC keep-alive status             : peer is alive
+Configuration consistency status  : failed
+Per-vlan consistency status       : success
+Configuration inconsistency reason: Consistency Check Not Performed
+Type-2 consistency status         : success
+vPC role                          : primary

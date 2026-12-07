@@ -1,0 +1,3 @@
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+10.0.0.2        4        65002     100     101       10    0    0 01:00:00        5
+10.0.0.3        4        65003       0       0        1    0    0 never    Idle (Admin)

@@ -1,0 +1,4 @@
+vPC domain id                     : 10
+Peer status                       : peer adjacency formed ok
+vPC keep-alive status             : peer is alive, but domain IDs do not match
+Configuration consistency status  : success

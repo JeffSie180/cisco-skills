@@ -1,0 +1,3 @@
+GigabitEthernet1/0/5 is up, line protocol is up (connected)
+  Full-duplex, 1000Mb/s, media type is 10/100/1000BaseTX
+     152 input errors, 152 CRC, 0 frame, 0 overrun, 0 ignored

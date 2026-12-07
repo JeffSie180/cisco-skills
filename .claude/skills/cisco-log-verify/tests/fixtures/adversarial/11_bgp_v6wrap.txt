@@ -1,0 +1,6 @@
+BGP router identifier 10.0.0.1, local AS number 65001
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+2001:DB8:0:12::2
+                4        65002       0       0        1    0    0 never    Active
+2001:DB8:0:13::2
+                4        65003     120     118       15    0    0 01:45:10        3

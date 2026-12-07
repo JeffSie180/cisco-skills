@@ -1,0 +1,2 @@
+Dec  6 09:58:01.123: %SYS-5-RELOAD: Reload requested by admin on vty0 (10.1.1.5). Reload Reason: Reload Command.
+Dec  6 10:03:01.123: %SYS-5-RESTART: System restarted --

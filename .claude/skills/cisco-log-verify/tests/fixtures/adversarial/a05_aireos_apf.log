@@ -1,0 +1,2 @@
+*apfReceiveTask: Dec 07 10:00:00.000: %APF-3-AUTHENTICATION_TRAP: apf_80211.c:1234 Client Authenticated failure for client 00:11:22:33:44:55
+*apfReceiveTask: Dec 07 10:00:01.000: 00:11:22:33:44:55 Regulatory Domain Mismatch: AP not allowed

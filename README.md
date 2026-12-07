@@ -41,7 +41,7 @@
     ├── scripts/verify.py           # 判讀 script（Python 3.9+，只用 stdlib）
     └── tests/
         ├── test_verify.py          # assert-based self-test
-        └── fixtures/               # 合成範例資料（非真實設備輸出）
+        └── fixtures/               # 合成範例資料、原廠範例輸出（doc_show/）、對抗輸入與 snapshot
 ```
 
 ## 安裝
@@ -144,6 +144,14 @@ NX-OS `show interface brief` 與 `show ip interface brief` 依 Nexus 5500 Interf
 ```bash
 python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 ```
+
+上述兩輪對抗輸入（共 110 組）放在 `tests/fixtures/adversarial/`，每組的判定與 findings 存成 `tests/fixtures/adversarial_snapshot.txt`；任何規則變動使結果不同時測試會失敗並印出 diff。確認新結果正確後重新產生：
+
+```bash
+UPDATE_SNAPSHOT=1 python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
+```
+
+GitHub Actions（`.github/workflows/test.yml`）在每次 push 與 PR 以 Python 3.9 與最新 3.x 執行測試。
 
 新增判讀規則時，請在 `verify.py` 的 `SYSLOG_RULES` 或 `parse_show()` 修改，並同步新增 fixture 與 assert。規則表只放在 script 中，SKILL.md 不重複列出，避免兩邊不一致。
 

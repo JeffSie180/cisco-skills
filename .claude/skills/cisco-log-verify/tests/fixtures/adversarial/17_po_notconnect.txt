@@ -1,0 +1,4 @@
+Port-channel1 is down, line protocol is down (notconnect)
+  Hardware is EtherChannel, address is 00a3.d1e4.5541 (bia 00a3.d1e4.5541)
+TenGigabitEthernet1/1/1 is down, line protocol is down (notconnect)
+  Full-duplex, 10Gb/s, link type is auto, media type is SFP-10GBase-SR

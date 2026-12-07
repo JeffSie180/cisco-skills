@@ -1,0 +1,4 @@
+GigabitEthernet1/0/48 is up, line protocol is down (monitoring)
+  Hardware is Gigabit Ethernet, address is 00a3.d1e4.5530 (bia 00a3.d1e4.5530)
+  Full-duplex, 1000Mb/s, media type is 10/100/1000BaseTX
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored

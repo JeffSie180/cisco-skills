@@ -1,0 +1,1 @@
+Dec  6 10:00:01.123: %SPANTREE-2-UNBLOCK_CONSIST_PORT: Unblocking GigabitEthernet1/0/1 on VLAN0010. Port consistency restored.

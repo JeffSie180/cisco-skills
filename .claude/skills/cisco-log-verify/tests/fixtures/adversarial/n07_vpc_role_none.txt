@@ -1,0 +1,4 @@
+vPC domain id                     : 10
+Peer status                       : peer link not configured
+vPC keep-alive status             : Suspended (Destination IP not reachable)
+vPC role                          : none established

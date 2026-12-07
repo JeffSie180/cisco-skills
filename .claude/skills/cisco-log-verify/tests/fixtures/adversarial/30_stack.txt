@@ -1,0 +1,4 @@
+Dec  6 10:00:01.123: %STACKMGR-4-SWITCH_REMOVED: Switch 2 R0/0: stack_mgr: Switch 2 has been removed from the stack.
+Dec  6 10:00:01.123: %PLATFORM_FEP-1-FRU_PS_ACCESS: Switch 1: power supply B is not responding
+Dec  6 10:00:01.123: %PLATFORM_PM-6-FRULINK_INSERTED: 8x10G uplink module inserted in the switch 1 slot 1
+Dec  6 10:00:01.123: %IOSXE_OIR-6-REMSFP: Module 1/1 removed from interface TenGigabitEthernet1/1/1

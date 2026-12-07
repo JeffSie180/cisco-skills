@@ -1,0 +1,2 @@
+Dec  7 10:00:00 n9k-1.example.com 1234: 2026 Dec  7 10:00:00 N9K-1 %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)
+Dec  7 10:00:05 n9k-1.example.com 1235: 2026 Dec  7 10:00:05 N9K-1 %ETHPORT-5-IF_UP: Interface Ethernet1/5 is up in mode access

@@ -1,0 +1,2 @@
+RP/0/RSP0/CPU0:Dec  7 10:00:00.000 UTC: ospf[1018]: %ROUTING-OSPF-5-ADJCHG : Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0/0/0 in area 0 from FULL to DOWN, Neighbor Down: dead timer expired, vrf default vrfid 0x60000000
+RP/0/RSP0/CPU0:Dec  7 10:00:40.000 UTC: ospf[1018]: %ROUTING-OSPF-5-ADJCHG : Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0/0/0 in area 0 from LOADING to FULL, Loading Done, vrf default vrfid 0x60000000

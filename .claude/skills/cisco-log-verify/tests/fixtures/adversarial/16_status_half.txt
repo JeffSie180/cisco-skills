@@ -1,0 +1,2 @@
+Port         Name               Status       Vlan       Duplex  Speed Type
+Gi1/0/2      printer            connected    10         a-half  a-100 10/100/1000BaseTX

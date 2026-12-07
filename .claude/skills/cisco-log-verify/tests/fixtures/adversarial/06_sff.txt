@@ -1,0 +1,1 @@
+Dec  6 10:00:01.123: %SFF8472-5-THRESHOLD_VIOLATION: Te1/1/1: Rx power low alarm; Operating value: -40.0 dBm, Threshold value: -13.9 dBm.

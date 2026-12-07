@@ -1,0 +1,7 @@
+--------------------------------------------------------------------------------
+Ethernet      VLAN    Type Mode   Status  Reason                   Speed     Port
+Interface                                                                    Ch #
+--------------------------------------------------------------------------------
+Eth1/1        1       eth  access up      none                       10G(D) --
+Eth1/2        1       eth  access down    Link not connected         auto(D) --
+Eth1/14       10      eth  access down    errDisabled                auto(D) --

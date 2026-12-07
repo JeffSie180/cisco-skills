@@ -1,0 +1,2 @@
+RADIUS: id 1, priority 1, host 10.1.1.10, auth-port 1812, acct-port 1813, hostname ISE1
+     State: current UP, duration 12345s, previous duration 0s

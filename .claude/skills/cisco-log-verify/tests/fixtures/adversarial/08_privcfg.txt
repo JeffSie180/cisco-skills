@@ -1,0 +1,1 @@
+Dec  6 10:00:01.123: %SYS-2-PRIVCFG_ENCRYPT_SUCCESS: Successfully encrypted private config file

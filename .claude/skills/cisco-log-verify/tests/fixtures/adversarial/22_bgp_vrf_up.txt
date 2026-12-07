@@ -1,0 +1,1 @@
+Dec  6 10:00:01.123: %BGP-5-ADJCHANGE: neighbor 10.0.0.2 vpn vrf INET-UP Down BGP Notification received

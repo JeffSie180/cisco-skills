@@ -1,0 +1,2 @@
+RP/0/RSP0/CPU0:Dec  7 10:00:00.000 UTC: ifmgr[245]: %PKT_INFRA-LINK-3-UPDOWN : Interface Bundle-Ether10, changed state to Down
+RP/0/RSP0/CPU0:Dec  7 10:00:05.000 UTC: ifmgr[245]: %PKT_INFRA-LINK-3-UPDOWN : Interface Bundle-Ether10, changed state to Up

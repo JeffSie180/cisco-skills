@@ -1,0 +1,5 @@
+                                           Optical   Optical
+           Temperature  Voltage  Current   Tx Power  Rx Power
+Port       (Celsius)    (Volts)  (mA)      (dBm)     (dBm)
+---------  -----------  -------  --------  --------  --------
+Te1/1/1      35.2       3.29       6.5      -2.1     -40.0 --

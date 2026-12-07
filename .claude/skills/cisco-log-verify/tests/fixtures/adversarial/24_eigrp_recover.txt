@@ -1,0 +1,2 @@
+Dec  6 10:00:01.123: %DUAL-5-NBRCHANGE: EIGRP-IPv4 100: Neighbor 10.1.1.2 (GigabitEthernet0/0/1) is down: holding time expired
+Dec  6 10:00:20.123: %DUAL-5-NBRCHANGE: EIGRP-IPv4 100: Neighbor 10.1.1.2 (GigabitEthernet0/0/1) is up: new adjacency

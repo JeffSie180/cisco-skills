@@ -1,0 +1,2 @@
+*Dec  7 10:00:00.000: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (10.0.0.9)
+*Dec  7 10:00:01.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:admin  logged command:description %UPLINK-A-Core

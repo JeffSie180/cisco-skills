@@ -451,6 +451,28 @@ r = verify.analyze("Port   VRF          Status IP Address                       
                    "Lo1           down       --")
 assert by_status(r) == {"ok": [], "info": ["Lo1"], "issue": ["Vlan20", "mgmt0"]}, by_status(r)
 
+# Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
+# verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
+# After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.
+ADV = os.path.join(HERE, "fixtures", "adversarial")
+SNAP = os.path.join(HERE, "fixtures", "adversarial_snapshot.txt")
+def snapshot_line(name):
+    with open(os.path.join(ADV, name), encoding="utf-8") as fh:
+        r = verify.analyze(fh.read())
+    rows = ["%s %s %s %s" % (f["status"], f["layer"], f["source"], f["interface"] or "-") for f in r["findings"]]
+    return "\n".join(["== %s | %s (%d) | %s" % (name, r["verdict"], r["issue_count"], ", ".join(r["platforms"]) or "unknown")]
+                     + ["   " + x for x in rows])
+snap = "\n".join(snapshot_line(n) for n in sorted(os.listdir(ADV))) + "\n"
+if os.environ.get("UPDATE_SNAPSHOT"):
+    with open(SNAP, "w", encoding="utf-8") as fh:
+        fh.write(snap)
+with open(SNAP, encoding="utf-8") as fh:
+    want = fh.read()
+if snap != want:
+    import difflib  # noqa: E402
+    sys.exit("adversarial snapshot changed:\n" + "".join(list(difflib.unified_diff(
+        want.splitlines(True), snap.splitlines(True), "snapshot", "now"))[:80]))
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")

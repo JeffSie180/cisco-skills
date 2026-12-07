@@ -1,0 +1,2 @@
+LC/0/0/CPU0:Dec  7 10:00:00.000 UTC: pfilter_ea[300]: %L2-E-SOMETHING : x
+RP/0/RSP0/CPU0:Dec  7 10:00:00.000 UTC: config[65738]: %MGBL-CONFIG-6-DB_COMMIT : Configuration committed by user 'lab'.

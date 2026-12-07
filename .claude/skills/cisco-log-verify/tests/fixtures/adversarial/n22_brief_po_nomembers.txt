@@ -1,0 +1,2 @@
+Eth1/10       1       eth  trunk  down    suspended(no LACP PDUs)    auto(D) 10
+Po10          1       eth  trunk  down    No operational members     auto(I)  lacp

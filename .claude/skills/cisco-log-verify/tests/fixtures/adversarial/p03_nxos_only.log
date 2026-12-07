@@ -1,0 +1,3 @@
+2026 Dec  7 10:00:00 N9K-1 %ETHPORT-5-IF_UP: Interface Ethernet1/1 is up in mode access
+2026 Dec  7 10:00:00 N9K-1 %DAEMON-3-SYSTEM_MSG: error: PAM: Authentication failure for illegal user test from 10.0.0.1 - sshd[1234]
+2026 Dec  7 10:00:00 N9K-1 %AUTHPRIV-6-SYSTEM_MSG: pam_unix(sshd:session): session opened - sshd[1235]

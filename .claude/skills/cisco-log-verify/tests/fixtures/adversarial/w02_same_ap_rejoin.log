@@ -1,0 +1,2 @@
+*Dec  7 10:00:00.100: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-01, MAC: 0042.68a0.ee78 Disjoined DTLS close alert from peer
+*Dec  7 10:01:00.100: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-01, MAC: 0042.68a0.ee78 Joined

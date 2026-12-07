@@ -1,0 +1,2 @@
+2026 Dec  7 10:00:00 N9K-1 %ETHPORT-5-IF_DOWN_LINK_FAILURE: Interface Ethernet1/5 is down (Link failure)
+2026 Dec  7 10:00:05 N9K-1 %ETHPORT-5-IF_UP: Interface Ethernet1/5 is up in mode access

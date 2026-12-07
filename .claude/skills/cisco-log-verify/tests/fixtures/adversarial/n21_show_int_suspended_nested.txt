@@ -1,0 +1,3 @@
+Ethernet1/10 is down (suspended(no LACP PDUs))
+admin state is up, Dedicated Interface
+    0 runts  0 giants  0 CRC  0 no buffer

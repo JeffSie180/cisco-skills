@@ -1,0 +1,2 @@
+Neighbor ID     Pri   State           Dead Time   Interface ID    Interface
+2.2.2.2           1   EXSTART/DR      00:00:33    6               GigabitEthernet0/0/1

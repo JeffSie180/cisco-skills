@@ -1,0 +1,2 @@
+RP/0/RSP0/CPU0:Dec  7 10:00:00.000 UTC: ifmgr[245]: %PKT_INFRA-LINK-3-UPDOWN : Interface GigabitEthernet0/0/0/1, changed state to Administratively Down
+RP/0/RSP0/CPU0:Dec  7 10:00:00.010 UTC: ifmgr[245]: %PKT_INFRA-LINEPROTO-5-UPDOWN : Line protocol on Interface GigabitEthernet0/0/0/1, changed state to Administratively Down

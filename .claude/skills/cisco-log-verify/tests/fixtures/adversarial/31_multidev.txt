@@ -1,0 +1,2 @@
+Dec  6 10:00:01 sw1 101: Dec  6 10:00:01.123: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down
+Dec  6 10:00:05 sw2 202: Dec  6 10:00:05.123: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to up

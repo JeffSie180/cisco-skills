@@ -1,0 +1,2 @@
+2026/12/07 23:59:00.123456 {wncd_x_R0-0}{1}: [errmsg] [21974]: (note): %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-01, MAC: 0042.68a0.ee78 Disjoined
+2026/12/08 00:01:00.123456 {wncd_x_R0-1}{1}: [errmsg] [21980]: (note): %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-01, MAC: 0042.68a0.ee78 Joined

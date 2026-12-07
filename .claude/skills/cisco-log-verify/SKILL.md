@@ -61,4 +61,4 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 ```bash
 python3 -I <skill-dir>/tests/test_verify.py
 ```
-`tests/fixtures/` 為合成的範例資料（非真實設備輸出）。新增規則時同步加 fixture 與 assert。
+`tests/fixtures/` 為合成的範例資料（`doc_show/` 為原廠範例輸出）。`adversarial/` 的 110 組對抗輸入與 `adversarial_snapshot.txt` 比對，結果改變時測試失敗；確認新結果正確後以 `UPDATE_SNAPSHOT=1` 重跑上述指令更新 snapshot。新增規則時同步加 fixture 與 assert。

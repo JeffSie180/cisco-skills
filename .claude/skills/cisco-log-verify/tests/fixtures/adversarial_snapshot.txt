@@ -1,0 +1,437 @@
+== 01_ospfv3.txt | ISSUES FOUND (1) | unknown
+   issue L3 %OSPFv3-5-ADJCHG GigabitEthernet0/0/1
+== 02_ospf_recover.txt | HEALTHY (0) | unknown
+   recovered L3 %OSPF-5-ADJCHG GigabitEthernet0/0/1
+   ok L3 %OSPF-5-ADJCHG GigabitEthernet0/0/1
+== 03_bgp_recover.txt | HEALTHY (0) | unknown
+   recovered L3 %BGP-5-ADJCHANGE -
+   recovered L3 %BGP_SESSION-5-ADJCHANGE -
+   ok L3 %BGP-5-ADJCHANGE -
+== 04_shutdown.txt | HEALTHY (0) | IOS / IOS XE
+   ok SYS %SYS-5-CONFIG_I -
+   info L1 %LINK-5-CHANGED GigabitEthernet1/0/10
+   info L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/10
+== 05_remote_host_up.txt | ISSUES FOUND (1) | unknown
+   issue L3 %BGP-5-ADJCHANGE -
+== 06_sff.txt | ISSUES FOUND (1) | unknown
+   issue L1 %SFF8472-5-THRESHOLD_VIOLATION Te1/1/1
+== 07_stp_unblock.txt | HEALTHY (0) | unknown
+   ok L2 %SPANTREE-2-UNBLOCK_CONSIST_PORT GigabitEthernet1/0/1
+== 08_privcfg.txt | HEALTHY (0) | unknown
+   ok SYS %SYS-2-PRIVCFG_ENCRYPT_SUCCESS -
+== 09_poch_sub.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L2 %LINEPROTO-5-UPDOWN Port-channel1.100
+   ok L2 %LINEPROTO-5-UPDOWN Port-channel1
+== 10_span.txt | HEALTHY (0) | IOS / IOS XE
+   info L2 show interfaces GigabitEthernet1/0/48
+== 11_bgp_v6wrap.txt | ISSUES FOUND (1) | unknown
+   issue L3 show ip bgp summary -
+   ok L3 show ip bgp summary -
+== 12_bgp_asdot.txt | ISSUES FOUND (2) | unknown
+   issue L3 show ip bgp summary -
+   issue L3 show ip bgp summary -
+== 13_ospfv3_show.txt | ISSUES FOUND (1) | unknown
+   issue L3 show ip ospf neighbor GigabitEthernet0/0/1
+== 14_brief_touch.txt | NO INPUT (0) | unknown
+== 15_status_healthy.txt | HEALTHY (0) | unknown
+   ok L1 show interfaces status Gi1/0/1
+   ok L1 show interfaces status Te1/1/1
+== 16_status_half.txt | ISSUES FOUND (1) | unknown
+   issue L1 show interfaces status Gi1/0/2
+== 17_po_notconnect.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L2 show interfaces Port-channel1
+   info L1 show interfaces TenGigabitEthernet1/1/1
+== 18_stp_dispute.txt | ISSUES FOUND (2) | unknown
+   issue L2 show spanning-tree Gi1/0/1
+   issue L2 show spanning-tree Gi1/0/2
+== 19_showlog_hdr.txt | HEALTHY (0) | unknown
+   ok SYS %SYS-5-CONFIG_I -
+== 20_aaa_up.txt | HEALTHY (0) | unknown
+   ok L7 show aaa servers -
+== 21_hsrp_listen.txt | ISSUES FOUND (1) | unknown
+   issue L3 %HSRP-5-STATECHANGE Vlan10
+== 22_bgp_vrf_up.txt | ISSUES FOUND (1) | unknown
+   issue L3 %BGP-5-ADJCHANGE -
+== 23_dialer.txt | ISSUES FOUND (2) | IOS / IOS XE
+   issue L2 %LINEPROTO-5-UPDOWN Dialer1
+   issue L2 %LINEPROTO-5-UPDOWN Cellular0/2/0
+== 24_eigrp_recover.txt | HEALTHY (0) | unknown
+   recovered L3 %DUAL-5-NBRCHANGE GigabitEthernet0/0/1
+   ok L3 %DUAL-5-NBRCHANGE GigabitEthernet0/0/1
+== 25_ospf_fulldash.txt | ISSUES FOUND (1) | unknown
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   issue L3 show ip ospf neighbor Vlan20
+== 26_reload.txt | ISSUES FOUND (2) | unknown
+   issue SYS %SYS-5-RELOAD -
+   issue SYS %SYS-5-RESTART -
+== 27_leak.txt | ISSUES FOUND (2) | IOS / IOS XE
+   issue L1 show interfaces counters -
+   issue L1 show interfaces counters -
+== 27b_leak.txt | ISSUES FOUND (2) | IOS / IOS XE
+   ok L1 show interfaces GigabitEthernet0/0/1
+   issue L1 show interfaces counters -
+   issue L1 show interfaces counters -
+== 28_flap_sub.txt | ISSUES FOUND (3) | IOS / IOS XE
+   issue L1 %LINK-3-UPDOWN Port-channel1.100
+   issue L1 %LINK-3-UPDOWN Port-channel1.200
+   issue L1 %LINK-3-UPDOWN Port-channel1.300
+== 29_brief_vlan.txt | ISSUES FOUND (2) | unknown
+   issue L2 show ip interface brief Vlan20
+   issue L2 show ip interface brief GigabitEthernet1/0/48
+   info L1 show ip interface brief Port-channel10
+== 30_stack.txt | ISSUES FOUND (2) | unknown
+   issue UNKNOWN %STACKMGR-4-SWITCH_REMOVED -
+   issue UNKNOWN %PLATFORM_FEP-1-FRU_PS_ACCESS -
+   info UNKNOWN %PLATFORM_PM-6-FRULINK_INSERTED -
+   info UNKNOWN %IOSXE_OIR-6-REMSFP TenGigabitEthernet1/1/1
+== 31_multidev.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+== 32_multiflap.txt | HEALTHY (0) | IOS / IOS XE
+   recovered L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   recovered L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   recovered L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+== 33_xcvr.txt | ISSUES FOUND (1) | unknown
+   issue L1 show interfaces transceiver Te1/1/1
+== 34_dialer_up.txt | HEALTHY (0) | IOS / IOS XE
+   recovered L2 %LINEPROTO-5-UPDOWN Dialer1
+   recovered L2 %LINEPROTO-5-UPDOWN Cellular0/2/0
+   ok L2 %LINEPROTO-5-UPDOWN Dialer1
+   ok L2 %LINEPROTO-5-UPDOWN Cellular0/2/0
+== a01_dtls_other_reason.log | ISSUES FOUND (1) | AireOS WLC
+   issue L4 %CAPWAP-3-DTLS_CLOSED_ERR -
+== a02_text_lines_only.log | ISSUES FOUND (2) | AireOS WLC
+   issue L4 text-match -
+   issue L7 text-match -
+== a03_aireos_join_ok.log | HEALTHY (0) | AireOS WLC
+   recovered L4 %LWAPP-3-AP_DEL -
+   ok L4 text-match -
+== a04_aireos_dtls_bad_cert.log | ISSUES FOUND (1) | AireOS WLC
+   issue UNKNOWN %DTLS-3-BAD_CERT -
+== a05_aireos_apf.log | ISSUES FOUND (2) | AireOS WLC
+   issue UNKNOWN %APF-3-AUTHENTICATION_TRAP -
+   issue L1 text-match -
+== c01_down_up_po_gi.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   recovered L1 %LINK-W-Down gi1/0/1
+   recovered L1 %LINK-W-Down Po1
+   ok L1 %LINK-I-Up gi1/0/1
+   ok L1 %LINK-I-Up Po1
+== c02_stp_blocking.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   info L2 %STP-W-PORTSTATUS gi1/0/3
+== c03_no_year.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   recovered L1 %LINK-W-Down gi1/0/4
+   ok L1 %LINK-I-Up gi1/0/4
+== c04_mixed_ios_cbs.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300, IOS / IOS XE
+   recovered L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   recovered L1 %LINK-W-Down gi1/0/1
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L1 %LINK-I-Up gi1/0/1
+== c05_cbs_down_only.log | ISSUES FOUND (1) | Cisco Business / Catalyst 1200/1300
+   issue L1 %LINK-W-Down te1/0/1
+== c06_cbs_ip_host_prefix.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   recovered L1 %LINK-W-Down gi1/0/1
+   ok L1 %LINK-I-Up gi1/0/1
+== c07_vlan_down_up.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   recovered L1 %LINK-W-Down Vlan 1
+   ok L1 %LINK-I-Up Vlan 1
+== c08_copy_trap.log | HEALTHY (0) | Cisco Business / Catalyst 1200/1300
+   info UNKNOWN %COPY-I-FILECPY -
+   info SYS %COPY-W-TRAP -
+== mix_01_ospfv3.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L3 %OSPFv3-5-ADJCHG GigabitEthernet0/0/1
+   ok L1 show interfaces GigabitEthernet1/0/3
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L3 show ip bgp summary -
+== mix_11_bgp_v6wrap.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L3 show ip bgp summary -
+   ok L3 show ip bgp summary -
+   ok L1 show interfaces GigabitEthernet1/0/3
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L3 show ip bgp summary -
+== mix_12_bgp_asdot.txt | ISSUES FOUND (2) | IOS / IOS XE
+   issue L3 show ip bgp summary -
+   issue L3 show ip bgp summary -
+   ok L1 show interfaces GigabitEthernet1/0/3
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L3 show ip bgp summary -
+== mix_13_ospfv3_show.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L1 show interfaces GigabitEthernet1/0/3
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L3 show ip bgp summary -
+== mix_33_xcvr.txt | ISSUES FOUND (1) | IOS / IOS XE
+   issue L1 show interfaces transceiver Te1/1/1
+   ok L1 show interfaces GigabitEthernet1/0/3
+   ok L3 show ip ospf neighbor GigabitEthernet0/0/1
+   ok L3 show ip bgp summary -
+== n01_flap_ends_up.log | HEALTHY (0) | NX-OS
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+== n02_flap3_ends_up.log | ISSUES FOUND (1) | NX-OS
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+   issue L1 flap-detector Ethernet1/5
+== n03_pc_suspend_up.log | HEALTHY (0) | NX-OS
+   recovered L2 %ETH_PORT_CHANNEL-5-PORT_SUSPENDED Ethernet1/7
+   ok L2 %ETH_PORT_CHANNEL-5-PORT_UP port-channel10
+== n04_pc_suspend_other_member_up.log | ISSUES FOUND (1) | NX-OS
+   issue L2 %ETH_PORT_CHANNEL-5-PORT_SUSPENDED Ethernet1/7
+   ok L2 %ETH_PORT_CHANNEL-5-PORT_UP port-channel10
+== n05_vpc_type1_failed.txt | ISSUES FOUND (1) | NX-OS
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+   issue L2 show vpc brief -
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+== n06_vpc_keepalive_down.txt | ISSUES FOUND (1) | NX-OS
+   ok L2 show vpc brief -
+   issue L2 show vpc brief -
+   ok L2 show vpc brief -
+== n07_vpc_role_none.txt | ISSUES FOUND (2) | NX-OS
+   issue L2 show vpc brief -
+   issue L2 show vpc brief -
+== n08_vpc_ok.txt | HEALTHY (0) | NX-OS
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+   ok L2 show vpc brief -
+== n09_errdis_recovery_up.log | HEALTHY (0) | NX-OS
+   recovered L2 %ETHPORT-2-IF_DOWN_ERROR_DISABLED Ethernet1/14
+   info L2 %ETHPORT-5-IF_ERRDIS_RECOVERY Ethernet1/14
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/14
+== n10_show_int_crc.txt | ISSUES FOUND (2) | NX-OS
+   ok L1 show interface Ethernet1/1
+   issue L1 show interfaces counters Ethernet1/1
+   issue L1 show interfaces counters Ethernet1/1
+== n11_show_int_clean.txt | HEALTHY (0) | NX-OS
+   ok L1 show interface Ethernet1/1
+   info L1 show interface Ethernet1/2
+== n12_show_int_brief_errdis.txt | ISSUES FOUND (1) | NX-OS
+   ok L1 show interface brief Eth1/1
+   info L1 show interface brief Eth1/2
+   issue L2 show interface brief Eth1/14
+== n13_ip_brief_vrf_all.txt | ISSUES FOUND (1) | NX-OS
+   ok L3 show ip interface brief Vlan10
+   issue L1 show ip interface brief Eth1/3
+   ok L3 show ip interface brief mgmt0
+   ok L3 show ip interface brief Lo0
+== n14_syslogsrv_prefix_flap.log | HEALTHY (0) | NX-OS
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+== n15_rfc3339_prefix.log | HEALTHY (0) | NX-OS
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+== n16_seq_prefix.log | HEALTHY (0) | NX-OS
+   recovered L1 %ETHPORT-5-IF_DOWN_LINK_FAILURE Ethernet1/5
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/5
+== n17_vpc_syslog_peerlink_restore.log | HEALTHY (0) | NX-OS
+   recovered L2 %VPC-2-PEER_KEEP_ALIVE_RECV_FAIL -
+   ok L2 %VPC-6-PEER_KEEP_ALIVE_RECV_SUCCESS -
+== n18_pc_members_down_then_up.log | HEALTHY (0) | NX-OS
+   recovered L2 %ETHPORT-5-IF_DOWN_PORT_CHANNEL_MEMBERS_DOWN port-channel10
+   ok L1 %ETHPORT-5-IF_UP port-channel10
+== n19_vpc_domainid_mismatch.txt | ISSUES FOUND (1) | NX-OS
+   ok L2 show vpc brief -
+   issue L2 show vpc brief -
+   ok L2 show vpc brief -
+== n20_errdis_recovery_still_down.log | ISSUES FOUND (1) | NX-OS
+   issue L2 %ETHPORT-2-IF_DOWN_ERROR_DISABLED Ethernet1/14
+   info L2 %ETHPORT-5-IF_ERRDIS_RECOVERY Ethernet1/14
+== n21_show_int_suspended_nested.txt | ISSUES FOUND (1) | NX-OS
+   issue L1 show interface Ethernet1/10
+== n22_brief_po_nomembers.txt | ISSUES FOUND (2) | unknown
+   issue L1 show interface brief Eth1/10
+   issue L2 show interface brief Po10
+== n23_show_int_crc_fcs.txt | ISSUES FOUND (2) | NX-OS
+   ok L1 show interface Ethernet1/1
+   issue L1 show interfaces counters Ethernet1/1
+   issue L1 show interfaces counters Ethernet1/1
+== p01_ios_only.log | HEALTHY (0) | IOS / IOS XE
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+   ok L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/1
+   ok SYS %SYS-5-CONFIG_I -
+== p02_ios_with_text_pct.log | HEALTHY (0) | unknown
+   ok SYS %SYS-5-CONFIG_I -
+   info UNKNOWN %PARSER-5-CFGLOG_LOGGEDCMD -
+== p03_nxos_only.log | ISSUES FOUND (1) | NX-OS
+   ok L1 %ETHPORT-5-IF_UP Ethernet1/1
+   issue UNKNOWN %DAEMON-3-SYSTEM_MSG -
+   info UNKNOWN %AUTHPRIV-6-SYSTEM_MSG -
+== p04_xr_l2_sub.log | ISSUES FOUND (1) | IOS XR
+   issue UNKNOWN %L2-E-SOMETHING -
+   info UNKNOWN %MGBL-CONFIG-6-DB_COMMIT -
+== p05_ios_xe_sys_only.log | HEALTHY (0) | unknown
+   ok SYS %SYS-5-CONFIG_I -
+   ok L7 %SEC_LOGIN-5-LOGIN_SUCCESS -
+== p06_aireos_plus_ios.log | ISSUES FOUND (1) | AireOS WLC, IOS / IOS XE
+   issue L4 %CAPWAP-3-DTLS_CLOSED_ERR -
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/1
+== r01_ios_flap_up.log | HEALTHY (0) | IOS / IOS XE
+   recovered L1 %LINK-3-UPDOWN GigabitEthernet1/0/5
+   recovered L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/5
+   ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/5
+   ok L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/5
+== r02_ios_show.txt | ISSUES FOUND (1) | unknown
+   issue L2 show ip interface brief GigabitEthernet0/1
+   info L3 show ip interface brief GigabitEthernet0/2
+== r03_ios_bgp_sum.txt | HEALTHY (0) | unknown
+   ok L3 show ip bgp summary -
+   info L3 show ip bgp summary -
+== r04_ios_eigrp.log | HEALTHY (0) | unknown
+   recovered L3 %DUAL-5-NBRCHANGE GigabitEthernet0/1
+   ok L3 %DUAL-5-NBRCHANGE GigabitEthernet0/1
+== r05_ios_admin_shut.log | HEALTHY (0) | IOS / IOS XE
+   info L1 %LINK-5-CHANGED GigabitEthernet1/0/9
+   info L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/9
+== r06_ios_down_only.log | ISSUES FOUND (1) | IOS / IOS XE
+   issue L1 %LINK-3-UPDOWN GigabitEthernet1/0/5
+== r07_ios_show_int_crc.txt | ISSUES FOUND (2) | IOS / IOS XE
+   ok L1 show interfaces GigabitEthernet1/0/5
+   issue L1 show interfaces counters GigabitEthernet1/0/5
+   issue L1 show interfaces counters GigabitEthernet1/0/5
+== w01_disjoin_other_join.log | ISSUES FOUND (1) | Catalyst 9800 WLC (IOS XE)
+   issue L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w02_same_ap_rejoin.log | HEALTHY (0) | Catalyst 9800 WLC (IOS XE)
+   recovered L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w03_rejoin_radio_mac_variant.log | HEALTHY (0) | Catalyst 9800 WLC (IOS XE)
+   recovered L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w04_dot1x_9.log | HEALTHY (0) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+== w05_dot1x_10.log | ISSUES FOUND (1) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   issue L7 client-auth -
+== w06_dot1x_11.log | ISSUES FOUND (1) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   issue L7 client-auth -
+== w07_dot1x_5plus5_2hosts.log | HEALTHY (0) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+== w08_dot1x_10plus3_2hosts.log | ISSUES FOUND (1) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   issue L7 client-auth -
+== w09_ra_trace_rejoin.log | HEALTHY (0) | Catalyst 9800 WLC (IOS XE)
+   recovered L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w10_ra_trace_rejoin_other_instance.log | HEALTHY (0) | Catalyst 9800 WLC (IOS XE)
+   recovered L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w11_ra_dot1x_10_two_wncd.log | ISSUES FOUND (1) | Catalyst 9800 WLC (IOS XE)
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   issue L7 client-auth -
+== w12_simple_prefix_rejoin.log | HEALTHY (0) | Catalyst 9800 WLC (IOS XE)
+   recovered L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+   ok L4 %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN -
+== w13_5clients_dot1x_plus_sessmgr.log | HEALTHY (0) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %SESSION_MGR-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %SESSION_MGR-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %SESSION_MGR-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %SESSION_MGR-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %SESSION_MGR-5-FAIL -
+== w14_one_client_10_retries.log | HEALTHY (0) | unknown
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+   info L7 %DOT1X-5-FAIL -
+== x01_be_down_up.log | HEALTHY (0) | IOS XR
+   recovered L1 %PKT_INFRA-LINK-3-UPDOWN Bundle-Ether10
+   ok L1 %PKT_INFRA-LINK-3-UPDOWN Bundle-Ether10
+== x02_lineproto_admin_down.log | HEALTHY (0) | IOS XR
+   info L1 %PKT_INFRA-LINK-3-UPDOWN GigabitEthernet0/0/0/1
+   info L2 %PKT_INFRA-LINEPROTO-5-UPDOWN GigabitEthernet0/0/0/1
+== x03_bgp_up.log | HEALTHY (0) | IOS XR
+   recovered L3 %ROUTING-BGP-5-ADJCHANGE -
+   ok L3 %ROUTING-BGP-5-ADJCHANGE -
+== x04_bgp_sum.txt | ISSUES FOUND (2) | unknown
+   ok L3 show ip bgp summary -
+   issue L3 show ip bgp summary -
+   issue L3 show ip bgp summary -
+== x05_ipv4_brief.txt | ISSUES FOUND (1) | IOS XR
+   ok L3 show ipv4 interface brief Loopback0
+   ok L3 show ipv4 interface brief GigabitEthernet0/0/0/0
+   info L3 show ipv4 interface brief GigabitEthernet0/0/0/1
+   issue L1 show ipv4 interface brief GigabitEthernet0/0/0/2
+   ok L3 show ipv4 interface brief MgmtEth0/RSP0/CPU0/0
+== x06_xr_lineproto_be_member.log | HEALTHY (0) | IOS XR
+   info UNKNOWN %L2-BM-6-ACTIVE TenGigE0/0/0/1
+   info UNKNOWN %L2-BM-6-ACTIVE TenGigE0/0/0/1
+== x07_xr_ospf.log | HEALTHY (0) | IOS XR
+   recovered L3 %ROUTING-OSPF-5-ADJCHG GigabitEthernet0/0/0/0
+   ok L3 %ROUTING-OSPF-5-ADJCHG GigabitEthernet0/0/0/0

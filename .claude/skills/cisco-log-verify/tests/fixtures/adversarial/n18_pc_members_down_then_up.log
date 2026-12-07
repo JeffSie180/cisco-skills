@@ -1,0 +1,2 @@
+2026 Dec  7 10:00:00 N9K-1 %ETHPORT-5-IF_DOWN_PORT_CHANNEL_MEMBERS_DOWN: Interface port-channel10 is down (No operational members)
+2026 Dec  7 10:00:10 N9K-1 %ETHPORT-5-IF_UP: Interface port-channel10 is up in mode trunk

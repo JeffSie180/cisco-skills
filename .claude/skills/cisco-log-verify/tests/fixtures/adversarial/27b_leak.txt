@@ -1,0 +1,4 @@
+GigabitEthernet0/0/1 is up, line protocol is up
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+GigabitEthernet0/0/0.100 is deleted, line protocol is down
+     12 input errors, 12 CRC, 0 frame, 0 overrun, 0 ignored

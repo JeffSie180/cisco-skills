@@ -1,0 +1,3 @@
+Dec  6 10:00:01.123: %LINK-3-UPDOWN: Interface Port-channel1.100, changed state to down
+Dec  6 10:00:02.123: %LINK-3-UPDOWN: Interface Port-channel1.200, changed state to down
+Dec  6 10:00:03.123: %LINK-3-UPDOWN: Interface Port-channel1.300, changed state to down

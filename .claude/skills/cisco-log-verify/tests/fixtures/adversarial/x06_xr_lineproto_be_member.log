@@ -1,0 +1,2 @@
+LC/0/0/CPU0:Dec  7 10:00:00.000 UTC: BM-DISTRIB[1234]: %L2-BM-6-ACTIVE : TenGigE0/0/0/1 is no longer Active as part of Bundle-Ether10 (Link is down)
+LC/0/0/CPU0:Dec  7 10:00:10.000 UTC: BM-DISTRIB[1234]: %L2-BM-6-ACTIVE : TenGigE0/0/0/1 is Active as part of Bundle-Ether10

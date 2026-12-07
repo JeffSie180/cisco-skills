@@ -1,0 +1,2 @@
+GigabitEthernet0/0/0.100 is deleted, line protocol is down
+     12 input errors, 12 CRC, 0 frame, 0 overrun, 0 ignored

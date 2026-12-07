@@ -1,0 +1,2 @@
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0.10010.0.100.1      YES NVRAM  down                  down
