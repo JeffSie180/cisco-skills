@@ -30,6 +30,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    - `sev=N`：syslog severity 0–7，數字越小越嚴重（0 emergency … 7 debugging，依 Cisco System Message Guide）。
    - `flap-detector`：同一台設備的同一介面在輸入中 down ≥ 3 次，判定 flapping。
    - 恢復配對：同一台設備（依 syslog 前綴的 hostname / IP 區分）、同一物件的同類事件先 down 後 up 標成 `[RCVD]`。類別有 link（含 NX-OS `ETHPORT`、IOS XR `PKT_INFRA-LINK`、Cisco Business `%LINK-W-Down`）、line protocol、OSPF、EIGRP、BGP、AP join（依 AP MAC：9800 `Disjoined` → `Joined`；AireOS `%CAPWAP` / `%LWAPP` 錯誤或 join 失敗文字 → `Join Response sent`）、port-channel 成員、vPC peer-keepalive（receive / send 分開配對）。Port-channel 成員的 `PORT_DOWN` 若同一成員最近的 link 事件是 admin shutdown，判為 `[INFO]`。
+   - `topo-detector`：STP topology change 單筆為 `[INFO]`；同一台設備的同一介面（訊息沒帶介面時以整台設備計）≥ 3 次才判 `[FAIL]`。
    - `client-auth`：9800 的 `%DOT1X-5-FAIL` / `%SESSION_MGR-5-FAIL` 單筆只是 `[INFO]`；同一台設備 ≥ 10 筆才判為 `[FAIL]`（系統性問題，如 RADIUS 不可達）。
    - `text-match`：AireOS 沒有 `%` tag 的純文字訊息（如 `Regulatory Domain Mismatch`、`AP Authorization failure`）。
    - `Unclassified`：未收錄的 mnemonic。到該版本的 System Message Guide 查 Explanation 與 Recommended Action，並把結果告訴使用者；若常見，建議新增規則到 `SYSLOG_RULES`。
@@ -46,7 +47,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - AireOS 的恢復配對只認 `Join Response sent`（需開 `debug capwap events` 或在 msglog 中出現）；沒有這行時，AP 已恢復也會顯示 `[FAIL]`，要用 `show ap summary` 確認現況。
 - NX-OS `ETHPORT IF_DOWN_*`：admin down、initializing、設定變更、升級、模組移除等維運原因判為 `[INFO]`，其他原因（如 Link failure、HW failure）判為 `[FAIL]`。
 - OSPF 只有轉到 DOWN 才判 `[FAIL]`；INIT / 2WAY / EXSTART 等中間狀態是 `[INFO]`，卡住與否要看 `show ip ospf neighbor`。
-- STP topology change 單筆也判 `[FAIL]`；偶發一次通常是正常的拓樸變化。
+- STP topology change 依訊息中的介面計數；訊息沒帶介面時改以整台設備計數，可能把不同 port 的 TCN 加在一起。
 - 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。

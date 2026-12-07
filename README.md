@@ -102,6 +102,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 - **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
 - **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員、vPC peer-keepalive）先 down 後 up，會標成 `[RCVD]`；介面或 port-channel 成員被 admin shutdown 時，line protocol down 與 `PORT_DOWN` 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
 - **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
+- **STP topology change**：單筆為 `[INFO]`；同一介面（或沒帶介面時同一台設備）≥ 3 次才判異常。
 - **`show` 指令**：`show interfaces`（狀態與錯誤計數器）、`show interfaces status`、`show interfaces transceiver`（DOM 門檻旗標）、`show ip interface brief`、`show ip ospf neighbor` / `show ipv6 ospf neighbor`、`show ip bgp summary`（含 IPv6 換行、asdot、dynamic neighbor、IOS XR 格式）、`show spanning-tree`、`show aaa servers`；NX-OS `show interface`、`show interface brief`、`show vpc brief`；IOS XR `show ipv4 interface brief`。
 
 ### 驗證方式

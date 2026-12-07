@@ -119,7 +119,8 @@ SYSLOG_RULES = [
      "STP 保護機制觸發（Root/Loop Guard、PVID、port type 不一致或 dispute）",
      ["show spanning-tree inconsistentports", "show spanning-tree vlan <id>"]),
     (r"STP", r"PORTSTATUS", None, "L2", "info", "STP port 狀態變化（CBS，community 佐證）", []),
-    (r"SPANTREE|STP", r"TOPOTRAP|TOPO_CHANGE", None, "L2", "issue", "STP topology change",
+    # A single topology change is routine; topo_findings() flags repeats on one interface.
+    (r"SPANTREE|STP", r"TOPOTRAP|TOPO_CHANGE", None, "L2", "info", "STP topology change（單筆通常為正常拓樸變化）",
      ["show spanning-tree detail | include ieee|occurr|from"]),
     (r"L2FM", r"L2FM_MAC_FLAP_RE_ENABLE", None, "L2", "ok", "MAC flap 結束，重新啟用 MAC learning", []),
     (r"SW_MATM|L2FM", r"MACFLAP|L2FM_MAC_MOVE|L2FM_MAC_FLAP", None, "L2", "issue",
@@ -271,6 +272,7 @@ PORT_CHANNEL = re.compile(r"^(?:Port-channel|port-channel|Po|Bundle-Ether)\d", r
 MAC = re.compile(r"\b([0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}|[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})\b")
 
 FLAP_THRESHOLD = 3  # >= N down events on one interface in the input = flapping
+TOPO_THRESHOLD = 3  # >= N STP topology changes on one interface (or one device if no interface) = unstable
 CLIENT_FAIL_THRESHOLD = 10  # >= N distinct clients failing 802.1X/MAB on one device = systemic, not one bad client
 
 
@@ -609,6 +611,19 @@ def flap_findings(findings):
             for (host, ifn), n in downs.items() if n >= FLAP_THRESHOLD]
 
 
+TOPO_CHANGE = re.compile(r"^%(?:SPANTREE|STP)-\w+-(?:TOPOTRAP|TOPO_CHANGE)", re.I)
+
+
+def topo_findings(findings):
+    counts = Counter((f["host"], f["interface"]) for f in findings if TOPO_CHANGE.match(f["source"]))
+    return [finding("L2", "issue", "topo-detector",
+                    "STP topology change 重複發生 %d 次：追查觸發 TCN 的 port（常為 flapping 或未設 PortFast 的 edge port）" % n,
+                    ["show spanning-tree detail | include ieee|occurr|from", "show interfaces {if}"],
+                    "%s%s topology change x%d" % (host + " " if host else "", ifn or "(no interface)", n),
+                    iface=ifn, host=host)
+            for (host, ifn), n in counts.items() if n >= TOPO_THRESHOLD]
+
+
 def _member_admin_down(findings, i, host, member):
     """Is the link event nearest to findings[i] for this member an admin shutdown?
     NX-OS may log PORT_DOWN before or after IF_DOWN_ADMIN_DOWN, so look forward first, then back."""
@@ -680,7 +695,7 @@ def analyze(text):
     lines = text.splitlines()
     findings = [f for f in (parse_syslog(l) for l in lines) if f]
     findings = resolve_recovered(findings)
-    findings += flap_findings(findings) + client_fail_findings(findings)
+    findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)
     issues = [f for f in findings if f["status"] == "issue"]
     verdict = "NO INPUT" if not findings else ("ISSUES FOUND" if issues else "HEALTHY")

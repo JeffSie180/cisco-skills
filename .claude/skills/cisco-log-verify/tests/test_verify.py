@@ -206,6 +206,26 @@ for name, lines, want in PAIRING:
     got = verify.analyze("\n".join(lines))
     assert got["verdict"] == want, (name, want, verify.render(got))
 
+# STP topology change: one is routine (info); >= TOPO_THRESHOLD on one interface/device is an issue.
+TOPO = "*Dec  7 10:00:%02d.000: %%SPANTREE-5-TOPOTRAP: Topology Change Trap for vlan 10 on {if}"
+TOPO_RELAY = "Dec  7 10:00:%02d {host} 101: *Dec  7 10:00:%02d.000: %%SPANTREE-5-TOPOTRAP: Topology Change Trap for vlan 10"
+def topo(sec, ifn):
+    return (TOPO % sec).format(**{"if": ifn})
+TOPO_CASES = [
+    ("single topo change", [topo(1, "GigabitEthernet1/0/1")], "HEALTHY"),
+    ("two on one port", [topo(i, "GigabitEthernet1/0/1") for i in range(2)], "HEALTHY"),
+    ("three on one port", [topo(i, "GigabitEthernet1/0/1") for i in range(3)], "ISSUES FOUND"),
+    ("three spread over ports", [topo(1, "GigabitEthernet1/0/1"), topo(2, "GigabitEthernet1/0/2"),
+                                 topo(3, "GigabitEthernet1/0/3")], "HEALTHY"),
+    ("three, no interface, one device", [TOPO_RELAY % (i, i) for i in range(3)], "ISSUES FOUND"),
+    ("no interface, three devices", [(TOPO_RELAY % (i, i)).format(host="sw%d" % i) for i in range(3)], "HEALTHY"),
+]
+for name, lines, want in TOPO_CASES:
+    got = verify.analyze("\n".join(l.format(host="sw1") if "{host}" in l else l for l in lines))
+    assert got["verdict"] == want, (name, want, verify.render(got))
+    if want == "ISSUES FOUND":
+        assert [f["source"] for f in issues(got)] == ["topo-detector"], (name, verify.render(got))
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
