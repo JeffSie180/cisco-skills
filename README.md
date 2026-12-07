@@ -79,8 +79,8 @@ VERDICT: ISSUES FOUND (12 issue(s))
 可判讀的內容：
 
 - **Syslog**：link / line protocol、PoE、光模組、環境告警、err-disable、STP、MAC flap、port-security、EtherChannel、UDLD、OSPF / EIGRP / BGP、HSRP / VRRP、登入 / AAA、NTP、DHCP、系統資源與重開機；NX-OS 的 vPC、port-channel、`PLATFORM`；9800 / AireOS 的 AP join 與 802.1X；IOS XR 與 Cisco Business 的格式。
-- **`show` 指令**：`show interfaces`（含錯誤計數器）、`show interfaces status`、`counters errors`、`transceiver`、`show ip interface brief`、OSPF / BGP neighbor、`show spanning-tree`、`show aaa servers`；NX-OS `show interface brief`、`status err-disabled`、`show vpc brief`；IOS XR `show ipv4/ipv6 interface brief`。
-- **事件關聯**：同一設備同一物件先 down 後 up 標成 `[RCVD]`；admin shutdown 不算故障；同一介面 down ≥ 3 次判為 flapping；支援多台設備混在一起的 syslog server log。
+- **`show` 指令**：`show interfaces`（含錯誤計數器）、`show interfaces status`、`counters errors`、`transceiver`、`show ip interface brief`、`show etherchannel summary`、OSPF / BGP neighbor、`show spanning-tree`、`show aaa servers`；NX-OS `show interface brief`、`status err-disabled`、`show port-channel summary`、`show vpc brief`；IOS XR `show ipv4/ipv6 interface brief`。
+- **事件關聯**：同一設備同一物件先 down 後 up 標成 `[RCVD]`；admin shutdown 不算故障；同一介面 down ≥ 3 次判為 flapping；支援多台設備混在一起的 syslog server log；`show tech-support` 中重複出現的同一則 log（帶時間戳）只算一次。
 
 完整規則表在 `verify.py` 的 `SYSLOG_RULES` 與 `parse_show()`。
 

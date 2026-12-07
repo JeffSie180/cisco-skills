@@ -53,7 +53,9 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - STP topology change 依訊息中的介面計數；訊息沒帶介面時改以整台設備計數，可能把不同 port 的 TCN 加在一起。
 - 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
-- 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。
+- 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。IOS XE 的 `CRYPTO_ENGINE-4-CSDL_COMPLIANCE_RSA_WEAK_KEYS`（RSA key 不符安全規範）與 `IOSXE-3-PLATFORM ... Stealthwatch Cloud is not initialized`（未設定 SWC 時被輪詢）也屬此類，判 `[INFO]`。
+- 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
+- `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
 
 ## 測試

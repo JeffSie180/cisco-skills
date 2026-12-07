@@ -280,6 +280,13 @@ SYSLOG_RULES = [
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"LOGIN", r"AUTHEN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show users", "show aaa user-group", "show logging | include AUTHEN_FAILED"]),
+    # Not in any System Message Guide found; Cisco Community only (routing m-p/5095112, switching td-p/5282823).
+    (r"CRYPTO_ENGINE", r"CSDL_COMPLIANCE_RSA_WEAK_KEYS", None, "L7", "info",
+     "RSA key pair 不符合 Cisco 安全規範（key 長度不足，建議 2048 bit 以上），非連線故障 (community)",
+     ["show crypto key mypubkey rsa"]),
+    (r"IOSXE", r"PLATFORM", r"Stealthwatch Cloud is not initialized", "SYS", "info",
+     "未設定 Stealthwatch Cloud 時被執行 show stealthwatch-cloud（常見於 Catalyst Center assurance 輪詢），非故障 (community)",
+     []),
     # NTP: IOS XE 17.5.x SMG (PEERUNREACH/PEERREACH/UNSYNC/PEERSYNC). SYNC_LOSS is IOS XR %IP-IP_NTP-5-SYNC_LOSS
     # "Synchronization lost : <peer> : <reason>"; not in any Cisco doc found, Cisco Community only.
     (r"NTP", r"PEERUNREACH", None, "L7", "issue", "NTP peer 不可達", ["show ntp associations detail"], "ntppeer"),
@@ -500,6 +507,13 @@ VPC_KV = re.compile(r"^(Peer status|vPC keep-alive status|Configuration consiste
 VPC_OK = ("peer adjacency formed ok", "peer is alive", "success", "not-applicable")
 VPC_ROW = re.compile(r"^(\d+)\s+(Po\d+)\s+(up|down\*?)\s+(success|failed|not-applicable)\s+(.*?)\s*$")
 VPC_PEERLINK = re.compile(r"^(\d+)\s+(Po\d+)\s+(up|down)\s+(\S+)\s*$")
+# IOS show etherchannel summary / NX-OS show port-channel summary (NX-OS adds a Type column):
+# "21     Po21(SU)        LACP        Te1/1/3(P)      Te1/1/4(P)"; members may wrap to an indented line.
+EC_ROW = re.compile(r"^(\d+)\s+((?:Po|Port-channel|port-channel)\d+)\((\w+)\)\s+(?:Eth\s+)?(LACP|PAgP|NONE|-)\s*(.*)$")
+EC_MEMBER = re.compile(r"(\S+?)\((\w+)\)")
+EC_WRAP = re.compile(r"^\s+(?:\S+?\(\w+\)\s*)+$")
+EC_BAD = {"s": "suspended", "I": "stand-alone（沒收到 LACP/PAgP）", "D": "down", "w": "等待 bundle",
+          "u": "不適合 bundle（設定不一致）", "r": "module removed", "f": "無法配置 aggregator"}
 DOM_ROW = re.compile(r"^(\S+)(?:\s+-?\d+(?:\.\d+)?){4,}.*?(?:^|\s)(\+\+|--|\+|-)(?:\s|$)")
 DUPLEX_HALF = re.compile(r"Half-duplex", re.I)
 
@@ -513,12 +527,28 @@ def _counter_issue(name, val):
             "多為壅塞或高速轉低速，查流量與 QoS" if congest else "先查 duplex，再換線/SFP"))
 
 
+def _ec_judge(ec):
+    """Fill an etherchannel summary row's finding in place (called again when members wrap)."""
+    bad = ["%s %s" % (m, EC_BAD[f[0]]) for m, f in ec["members"] if f[:1] in EC_BAD]
+    if "D" in ec["flags"] and not ec["members"]:
+        st, cause, cmds = "info", "Port-channel 沒有任何成員（未使用的設定）", []
+    elif "D" in ec["flags"] or "M" in ec["flags"] or bad:
+        st = "issue"
+        head = "down" if "D" in ec["flags"] else "未達 min-links" if "M" in ec["flags"] else "部分成員未 bundle"
+        cause = "Port-channel %s%s" % (head, "：" + "、".join(bad) if bad else "")
+        cmds = ["show etherchannel {if} detail", "show lacp neighbor", "show interfaces {if}"]
+    else:
+        st, cause, cmds = "ok", "Port-channel 正常（%d 個成員 bundled）" % len(ec["members"]), []
+    ec["f"].update(finding("L2", st, "show etherchannel summary", cause, cmds, ec["line"], iface=ec["po"]))
+
+
 def parse_show(lines):
     out = []
     current_if = ""
     bgp_pending = ""
     err_cols = []
     brief_src = "show ipv4 interface brief"
+    ec = None  # last etherchannel summary finding: members can wrap to the next line
     nx_section = ""
     stomped, crc_found = {}, []  # iface -> stomped count; (finding, counter, value) to re-check after the loop
     for raw in lines:
@@ -541,7 +571,7 @@ def parse_show(lines):
                 out.append(finding("L1", "issue", "show interfaces", "介面處於 reset 狀態（硬體/driver 正在重置或卡住）",
                                    ["show logging | include {if}", "show interfaces {if}"], s, iface=current_if))
             elif "notconnect" in notes and current_if.lower().startswith(("port-channel", "po")):
-                out.append(finding("L2", "issue", "show interfaces", "Port-channel down：所有成員皆未連線",
+                out.append(finding("L2", "issue", "show interfaces", "Port-channel down：沒有成員 up（成員未連線，或尚未加入任何成員）",
                                    ["show etherchannel summary"], s, iface=current_if))
             elif "notconnect" in notes:
                 out.append(finding("L1", "info", "show interfaces", "notconnect（未接線的 port；若是受影響的 port 再往 L1 查）",
@@ -701,6 +731,15 @@ def parse_show(lines):
             else:
                 out.append(finding("L3", "ok", src, "Up/Up", [], s, iface=ifn))
             continue
+        m = EC_ROW.match(s)
+        if m or (ec and EC_WRAP.match(line)):
+            if m:
+                ec = {"po": m.group(2), "flags": m.group(3), "members": [], "line": s, "f": {}}
+                out.append(ec["f"])
+            ec["members"] += EC_MEMBER.findall(m.group(5) if m else s)
+            _ec_judge(ec)
+            continue
+        ec = None
         m = VPC_KV.match(s)
         if m:
             key, val = m.groups()
@@ -899,12 +938,16 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
               r"|IP Interface Status for VRF|Interface status: protocol-|\serrDisable\s*$"),
     ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"
                r"|^Interface\s+IP(?:v6)?-Address\s+Status\s+Protocol\b"),
-    ("Catalyst 9800 WLC (IOS XE)", r"C9800|%CAPWAPAC_SMGR|\{wncd_"),
+    # \b: show tech memory maps hold hex addresses like 0x73FAF6C98000
+    ("Catalyst 9800 WLC (IOS XE)", r"\bC9800|%CAPWAPAC_SMGR|\{wncd_"),
     ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|Cisco Controller"),
     ("Cisco Business / Catalyst 1200/1300", r"(?:^|[\s:])%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]\w*:"),
     ("IOS XE", r"Cisco IOS XE Software"),
     ("IOS / IOS XE", r"%LINK-\d-UPDOWN|%LINEPROTO-\d-|, line protocol is|Cisco IOS Software"),
 ]]
+
+
+HAS_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}")
 
 
 def detect_platforms(text):
@@ -913,7 +956,15 @@ def detect_platforms(text):
 
 def analyze(text):
     lines = text.splitlines()
-    findings = [f for f in (parse_syslog(l) for l in lines) if f]
+    # show tech repeats syslog in "show history all": the same timestamped line is one event, not two
+    seen, logs = set(), []
+    for l in lines:
+        k = l.strip()
+        if k in seen and HAS_TIME.search(k):
+            continue
+        seen.add(k)
+        logs.append(l)
+    findings = [f for f in (parse_syslog(l) for l in logs) if f]
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)

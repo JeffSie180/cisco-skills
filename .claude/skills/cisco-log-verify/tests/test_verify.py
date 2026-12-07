@@ -521,6 +521,32 @@ r = verify.analyze("Interface                      IP-Address      Status       
                    "BVI10                          192.0.2.1       Up              Up       red\n")   # IOS XR BVI
 assert [(f["object"], f["status"]) for f in r["findings"]] == [("BVI10", "ok")], verify.render(r)
 
+# C9300 show tech (real device, names changed): show history all repeats the syslog, so the same timestamped
+# line counts once; RSA weak-key and Stealthwatch messages are info (community); etherchannel summary rows.
+mf = "Dec  7 03:57:48.519: %SW_MATM-4-MACFLAP_NOTIF: Host dab2.df1f.87bf in vlan 20 is flapping between port Po21 and port Te1/1/8"
+r = verify.analyze("\n".join([mf, "CMD: 'show version' 11:21:26 GMT Mon Dec 7 2026", mf]))
+assert r["issue_count"] == 1, verify.render(r)
+r = verify.analyze("%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down\n" * 2)
+assert r["issue_count"] == 2, verify.render(r)  # no timestamp: may be two events, keep both
+r = verify.analyze(
+    "Dec  6 06:17:04.181: %CRYPTO_ENGINE-4-CSDL_COMPLIANCE_RSA_WEAK_KEYS: RSA keypair SW1 is in violation of Cisco security compliance guidelines\n"
+    "Dec  7 02:08:39.684: %IOSXE-3-PLATFORM: Switch 1 R0/0: fed: Stealthwatch Cloud is not initialized.Please configure to use this CLI\n")
+assert r["verdict"] == "HEALTHY" and all("(community)" in f["cause"] for f in r["findings"]), verify.render(r)
+r = verify.analyze("21     Po21(SU)        LACP        Te1/1/3(P)      Te1/1/4(P)\n"
+                   "22     Po22(SD)         -\n"
+                   "23     Po23(SU)        LACP        Gi1/0/1(P)      Gi1/0/2(s)\n"
+                   "                                   Gi1/0/4(I)\n"
+                   "1     Po1(SU)     Eth      LACP      Eth1/1(P)    Eth1/2(D)\n")      # NX-OS show port-channel summary
+assert [(f["object"], f["status"]) for f in r["findings"]] == [
+    ("Po21", "ok"), ("Po22", "info"), ("Po23", "issue"), ("Po1", "issue")], verify.render(r)
+assert "Gi1/0/2 suspended" in r["findings"][2]["cause"] and "Gi1/0/4 stand-alone" in r["findings"][2]["cause"]
+
+# C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
+r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
+                   " 0x73FAF6C98000  0x73FAF6C986D7        1752  IData  R/W    libred_app_comm.so_data\n")
+assert r["platforms"] == ["IOS XE"], r["platforms"]
+assert "Catalyst 9800 WLC (IOS XE)" in verify.analyze("cisco C9800-40-K9 (X86) processor")["platforms"]
+
 # Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
 # verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
 # After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.
