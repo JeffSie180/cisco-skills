@@ -20,3 +20,4 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -I .claude/skills/cisco-log-verify/tests/test_verify.py
+      - run: python -I .claude/skills/cisco-log-verify/tests/test_sanitize.py

@@ -84,6 +84,21 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 完整規則表在 `verify.py` 的 `SYSLOG_RULES` 與 `parse_show()`。
 
+## 貼客戶 log 前先去識別化
+
+`sanitize.py` 在本機把 log / `show tech-support` 去識別化，再貼給 Claude（Python 3.9+，stdlib）：
+
+```bash
+python3 .claude/skills/cisco-log-verify/scripts/sanitize.py show_tech.txt -o clean.txt --map map.json
+```
+
+- IP、MAC、hostname、domain、username、SNMP community、interface description、AP name、SSID、序號換成一致的假值（同一次執行中同一個值對應同一個假值），IP 對應到 `10.x` / `2001:db8::`，netmask 與 `0.0.0.0`、`127.0.0.1` 不變。
+- password、secret、`key 7`、pre-shared-key、community、憑證換成 `<removed>`。
+- interface 名稱、syslog tag、時間戳、計數器、VLAN 不變，`verify.py` 判讀結果與原檔相同。
+- `--map` 寫出真值→假值對照表（含真實資料，只留在本機），不加就不寫；stderr 印出各類型替換數量。不給檔案時讀 stdin。
+
+限制：只替換在已知情境（`hostname`、prompt、`Device ID:`、`username`、`description` 等）出現過的名稱；檔名、banner、被截斷的 `show interfaces status` Name 欄等仍可能留有真實名稱，分享前請自己看一次。
+
 ## 驗證方式
 
 - **原廠文件**：syslog mnemonic 與 severity 逐條對照 Cisco System Message Guide（IOS XE、IOS 15.2E、N9K 10.x、IOS XR、Catalyst 1300）；`show` 解析以原廠範例輸出測試（`tests/fixtures/doc_show/`）。
@@ -97,6 +112,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 ```bash
 python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
+python3 -I .claude/skills/cisco-log-verify/tests/test_sanitize.py
 ```
 
 規則變動後，確認新結果正確再更新對抗輸入 snapshot：
