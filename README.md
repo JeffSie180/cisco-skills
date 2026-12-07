@@ -88,7 +88,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 - **原廠文件**：syslog mnemonic 與 severity 逐條對照 Cisco System Message Guide（IOS XE、IOS 15.2E、N9K 10.x、IOS XR、Catalyst 1300）；`show` 解析以原廠範例輸出測試（`tests/fixtures/doc_show/`）。
 - **對抗輸入**：110 組刻意設計來打破 parser 的輸入（涵蓋各 OS），結果存成 snapshot，規則變動導致結果不同時測試會失敗。
-- **真實設備輸出**：以 [networktocode/ntc-templates](https://github.com/networktocode/ntc-templates)（Apache-2.0）的 67 份 IOS / NX-OS / IOS XR 輸出與其解析結果比對，up/down 判讀全部一致，漏判的格式已修正。
+- **真實設備輸出**：以 [networktocode/ntc-templates](https://github.com/networktocode/ntc-templates)（Apache-2.0）的 67 份 IOS / NX-OS / IOS XR 輸出與其解析結果比對，up/down 判讀全部一致，漏判的格式已修正。另以 7 份真實 `show tech-support`（C9300、C9400、C9500、9800-CL）修正平台誤判（記憶體位址、CDP 鄰居資訊）、重複計數與多種未收錄訊息。
 - **Plugin eval**：`evals/` 檢查 skill 是否在對的情境觸發、回答是否遵守 SKILL.md 規則，並與沒裝 plugin 的結果比較。
 
 限制：NTP `SYNC_LOSS` 與 9800 `Joined` 字樣只有 Cisco Community 佐證；9800、Cisco Business 尚未以真實輸出驗證；MDS / FCoE（`fc`、`vfc`）介面不解析。

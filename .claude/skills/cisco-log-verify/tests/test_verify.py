@@ -541,6 +541,32 @@ assert [(f["object"], f["status"]) for f in r["findings"]] == [
     ("Po21", "ok"), ("Po22", "info"), ("Po23", "issue"), ("Po1", "issue")], verify.render(r)
 assert "Gi1/0/2 suspended" in r["findings"][2]["cause"] and "Gi1/0/4 stand-alone" in r["findings"][2]["cause"]
 
+# Six real show techs (C9300/C9400/C9500, 9800-CL; names and addresses changed). show cdp neighbors detail
+# carries the neighbors' banners: they must not set the platform.
+r = verify.analyze("Cisco IOS XE Software, Version 17.12.04\n"
+                   "Platform: cisco C9800-CL,  Capabilities: Router IGMP\n"
+                   " description New-C9800-Server\n"
+                   "Cisco Nexus Operating System (NX-OS) Software, Version 6.0(2)A7(2)\n"
+                   "Primary Cisco Controller Name                   : WLC_A\n"
+                   "Product Name: Cisco Controller  Product Version: 7.0.220.0\n")
+assert r["platforms"] == ["IOS XE"], r["platforms"]
+assert "Catalyst 9800 WLC (IOS XE)" in verify.analyze("cisco C9800-CL (VXE) processor (revision VXE) with 28749389K")["platforms"]
+r = verify.analyze(
+    "07/20/2026 13:15:41 %IOSXE-2-DIAGNOSTICS_FAILED :  >254 LAST  Diagnostics Thermal failed\n"
+    "01/06/2026 09:13:34 %IOSXE-2-TRANSCEIVER_INSERTED :  186  : LAST :  Transceiver module inserted in TenGigabitEthernet1/3/0/8\n"
+    "Mar 16 13:51:00 TPE: %PKI-3-CRL_FETCH_FAIL: CRL fetch for trustpoint DNAC-CA failed\n"
+    "Dec  4 13:49:20.794 CST: %AAA-3-BADSERVERTYPEERROR: Cannot process accounting server type tacacs+ (UNKNOWN)\n"
+    "Dec  4 13:39:09.966 CST: %APMGR_TRACE_MESSAGE-3-WLC_EXEC_MSG: Chassis 1 R0/0: wncd: % Error: 6871.6175.4500  PMK propagation (Bulk) failed to destination 6871.611d.a520\n"
+    "Dec  4 13:37:22.100 CST: %SWPORT-4-MAC_CONFLICT: Chassis 1 F0: cpp_cp_svr: Dynamic mac 7032.178F.E96D from GigabitEthernet2 conflict with WlClient\n")
+got = [(f["status"], f["layer"]) for f in r["findings"]]
+assert got == [("issue", "L1"), ("info", "L1"), ("info", "L7"), ("issue", "L7"), ("issue", "L2"), ("issue", "L2")], got
+assert r["findings"][0]["cause"].startswith("OBFL 歷史紀錄（07/20/2026"), r["findings"][0]["cause"]
+q = "Dec  4 13:4%d:00.000 CST: %%CAPWAPAC_SMGR_TRACE_MESSAGE-4-AP_MSG_THRESHOLD: Chassis 1 R0/0: wncd: Warning : Mac: 6871.6175.4500 Session-IP: 10.0.0.5[5256] 10.0.0.1[5246] Capwap messages are queued for %s"
+r = verify.analyze(q % (1, "longer than 3 seconds, turning on client throttling") + "\n" + q % (2, "less than 1 seconds, turning off client throttling"))
+assert [f["status"] for f in r["findings"]] == ["recovered", "ok"], verify.render(r)
+r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n22     Po22(SD)         -\n")
+assert [f["status"] for f in r["findings"]] == ["info", "info"], verify.render(r)  # no member: unused, not a fault
+
 # C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
 r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
                    " 0x73FAF6C98000  0x73FAF6C986D7        1752  IData  R/W    libred_app_comm.so_data\n")

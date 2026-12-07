@@ -130,7 +130,7 @@ SYSLOG_RULES = [
      ["show spanning-tree detail | include ieee|occurr|from"]),
     (r"L2FM", r"L2FM_MAC_FLAP_RE_ENABLE", None, "L2", "ok", "MAC flap 結束，重新啟用 MAC learning", []),
     (r"SW_MATM|L2FM", r"MACFLAP|L2FM_MAC_MOVE|L2FM_MAC_FLAP", None, "L2", "issue",
-     "MAC flapping：同一 MAC 在多個 port 間跳動，疑似 L2 loop",
+     "MAC flapping：同一 MAC 在多個 port 間跳動（L2 loop，或無線 client 在兩個上行方向間漫遊）",
      ["show mac address-table address <mac>", "show spanning-tree"]),
     (r"PORT_SECURITY", r".*", None, "L2", "issue", "Port-security 違規",
      ["show port-security interface {if}"]),
@@ -256,6 +256,24 @@ SYSLOG_RULES = [
      ["show msglog", "debug capwap events enable", "show time"], "ap"),
     (r"CAPWAP|LWAPP", r"ERRORLOG", r"Go join a capwap controller", "L4", "info", "AP 開始尋找 WLC（例行訊息）", []),
     (r"CAPWAP|LWAPP", r"EVENTLOG|DHCP_OPTION_43|SENDJOIN", None, "L4", "info", "AP CAPWAP discovery/join 過程訊息", []),
+    # 9800 messages below: Cisco Community only (wireless m-p/4977630, td-p/5133126); seen on a real 9800-CL.
+    (r"APMGR_TRACE_MESSAGE", r"WLC_EXEC_MSG", r"PMK propagation", "L2", "issue",
+     "PMK cache 無法同步到 AP：影響 802.11r / OKC 快速漫遊（default site tag 不會同步，改用自訂 site tag）(community)",
+     ["show wireless tag site summary", "show ap tag summary"]),
+    (r"APMGR_TRACE_MESSAGE", r"WLC_AP_LOG_MSG", r"reboot was due to crash", "SYS", "issue",
+     "AP 上次重開機原因為 crash (community)", ["show ap crash-file", "show ap uptime"]),
+    (r"SWPORT", r"MAC_CONFLICT", None, "L2", "issue",
+     "有線 port 學到的 MAC 與無線 client 相同：檢查是否有第二台 WLC、L2 loop，或 9800-CL 的 vSwitch promiscuous 設定 (community)",
+     ["show wireless client mac-address <mac> detail", "show mac address-table address <mac>"]),
+    # Seen on a real 9800-CL show tech; no Cisco doc found for the wording.
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", r"turning off client throttling", "L4", "ok",
+     "AP CAPWAP 訊息佇列恢復，解除 client throttling", [], "apq"),
+    (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", None, "L4", "issue",
+     "AP CAPWAP 訊息在 WLC 佇列過久，啟動 client throttling（WLC 或 AP 路徑負載過高）",
+     ["show processes cpu platform sorted | include wncd", "show wireless stats ap join summary"], "apq"),
+    (r"APMGR_TRACE_MESSAGE", r"WLC_CONFIG_CHECKER_WARNING", None, "L4", "info",
+     "AP join 時的設定檢查提醒（例如 AP 未設定 primary WLC 名稱 / IP、AP mode 被變更）",
+     ["show ap config general | include Primary Cisco"]),
     (r"CAPWAP|LWAPP|APMGR_TRACE_MESSAGE|CAPWAPAC_SMGR_TRACE_MESSAGE", r".*", None, "L4", "issue",
      "AP / CAPWAP 異常", ["show ap summary", "show msglog"], "ap"),
     (r"SESSION_MGR", r"FAIL", r"ACL Failure", "L7", "issue", "下載 ACL (dACL) 套用失敗：檢查 RADIUS 回傳的 ACL 與設備設定",
@@ -268,6 +286,15 @@ SYSLOG_RULES = [
      ["show login failures", "show users"]),
     (r"SEC_LOGIN", r"LOGIN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"(RADIUS|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
+    # Cisco Community security KB ta-p/3124096: accounting is on but no server of that type is defined/reachable.
+    (r"AAA", r"BADSERVERTYPEERROR", None, "L7", "issue",
+     "AAA accounting 指向的 TACACS+/RADIUS server 未設定或不可達 (community)",
+     ["show running-config | section aaa|tacacs|radius", "show tacacs", "show aaa servers"]),
+    # PKI: FN72298 and CSCvz79364 show CRL_FETCH_FAIL for unreachable CRL URLs; it only breaks the services that
+    # validate with that trustpoint (Smart Licensing, Catalyst Center, VPN).
+    (r"PKI", r"CRL_FETCH_FAIL|TRUSTPOOL_DOWNLOAD_FAILURE|HOSTNAME_RESOLVE_ERR", None, "L7", "info",
+     "憑證 CRL / trustpool 下載失敗（連不到 CRL URL 或 DNS）：只影響用該 trustpoint 驗證的服務",
+     ["show crypto pki trustpoints status", "show crypto pki crls"]),
     (r"(RADIUS|TACACS|AAA)", r".*", None, "L7", "issue", "AAA server 不可達或認證失敗",
      ["show aaa servers"]),
     # Cisco Business: %COPY-W-TRAP is logged on a successful copy/write (unverified against a CBS guide)
@@ -280,6 +307,11 @@ SYSLOG_RULES = [
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"LOGIN", r"AUTHEN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
      ["show users", "show aaa user-group", "show logging | include AUTHEN_FAILED"]),
+    # IOS XE OBFL entries (show logging onboard in show tech, real C9400/C9500 output); not in a System Message Guide.
+    (r"IOSXE", r"(?:TRANSCEIVER|SPA|PS|FAN\w*)_(?:INSERTED|REMOVED)", None, "L1", "info", "模組 / 電源 / 光模組插拔紀錄（OIR）", []),
+    (r"IOSXE", r"DIAGNOSTICS_PASSED", None, "L1", "ok", "硬體自我診斷通過", []),
+    (r"IOSXE", r"DIAGNOSTICS_FAILED|PS_FAULT", None, "L1", "issue", "硬體診斷失敗或電源故障",
+     ["show environment all", "show diagnostic result switch all", "show logging onboard switch active status"]),
     # Not in any System Message Guide found; Cisco Community only (routing m-p/5095112, switching td-p/5282823).
     (r"CRYPTO_ENGINE", r"CSDL_COMPLIANCE_RSA_WEAK_KEYS", None, "L7", "info",
      "RSA key pair 不符合 Cisco 安全規範（key 長度不足，建議 2048 bit 以上），非連線故障 (community)",
@@ -388,7 +420,7 @@ def _object(pair, msg, iface):
     if pair in ("ospf", "eigrp", "bgp"):
         nm = NEIGHBOR.search(msg)
         return nm.group(1) if nm else iface
-    if pair == "ap":
+    if pair in ("ap", "apq"):  # apq: CAPWAP queue throttling per AP
         mm = MAC.search(msg)
         return mm.group(1).lower() if mm else ""
     if pair == "vpcka":  # receive and send directions recover separately
@@ -841,6 +873,13 @@ def parse_show(lines):
             out.append(finding("L7", "issue", "show aaa servers", "AAA server DEAD", ["show aaa servers"], s))
         elif re.search(r"State: current UP", s):
             out.append(finding("L7", "ok", "show aaa servers", "AAA server UP", [], s))
+    # show interfaces says "Port-channel22 is down (notconnect)" also when it has no member at all
+    empty = {f["interface"] for f in out if f["source"] == "show etherchannel summary" and f["status"] == "info"}
+    for f in out:
+        if f["source"] == "show interfaces" and f["status"] == "issue" and PORT_CHANNEL.match(f["interface"] or "") \
+                and re.sub(r"^(?:Port-channel|port-channel)", "Po", f["interface"]) in empty:
+            f["status"], f["next"] = "info", []
+            f["cause"] = "Port-channel 沒有任何成員（未使用的設定）"
     for f, name, val in crc_found:  # CRC fully explained by stomped CRC: the bad frames came from upstream
         n = stomped.get(_short_if(f["interface"]), 0)
         if name in CRC_LIKE and 0 < val <= n:
@@ -933,14 +972,16 @@ def client_fail_findings(findings):
 
 # Platform hints: (label, regex). Several may match mixed input.
 PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
-    ("NX-OS", r"Cisco Nexus Operating System|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"
+    ("NX-OS", r"^Cisco Nexus Operating System \(NX-OS\) Software\s*$|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"
               r"|^\s*admin state is (?:up|down),|Stomped.CRC|^Ethernet\s+VLAN\s+Type\s+Mode\s+Status\s+Reason"
               r"|IP Interface Status for VRF|Interface status: protocol-|\serrDisable\s*$"),
     ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"
                r"|^Interface\s+IP(?:v6)?-Address\s+Status\s+Protocol\b"),
-    # \b: show tech memory maps hold hex addresses like 0x73FAF6C98000
-    ("Catalyst 9800 WLC (IOS XE)", r"\bC9800|%CAPWAPAC_SMGR|\{wncd_"),
-    ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|Cisco Controller"),
+    # Model strings only: "C9800" also shows up in hex addresses (show tech memory maps) and descriptions;
+    # "Cisco Controller", "Platform: cisco C9800-CL" and the NX-OS banner with ", Version" also appear in
+# show cdp neighbors detail, so only show version / show inventory lines count.
+    ("Catalyst 9800 WLC (IOS XE)", r"^cisco C9800-\S* \([^)]*\) processor|^PID: C9800-|%CAPWAPAC_SMGR|\{wncd_"),
+    ("AireOS WLC", r"\*\w*Task\d*:|%CAPWAP-\d-|%LWAPP-|\(Cisco Controller\)"),
     ("Cisco Business / Catalyst 1200/1300", r"(?:^|[\s:])%[A-Z][A-Z0-9_]*-[FACEWNID]-[A-Za-z]\w*:"),
     ("IOS XE", r"Cisco IOS XE Software"),
     ("IOS / IOS XE", r"%LINK-\d-UPDOWN|%LINEPROTO-\d-|, line protocol is|Cisco IOS Software"),
@@ -948,6 +989,7 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
 
 
 HAS_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}")
+OBFL = re.compile(r"^(\d{2}/\d{2}/\d{4}) \d{2}:\d{2}:\d{2} %")
 
 
 def detect_platforms(text):
@@ -965,6 +1007,10 @@ def analyze(text):
         seen.add(k)
         logs.append(l)
     findings = [f for f in (parse_syslog(l) for l in logs) if f]
+    for f in findings:  # OBFL (show logging onboard) keeps entries from years ago: say so
+        m = OBFL.match(f["evidence"])
+        if m:
+            f["cause"] = "OBFL 歷史紀錄（%s，非即時 log）：%s" % (m.group(1), f["cause"])
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)

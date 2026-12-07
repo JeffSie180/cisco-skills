@@ -54,6 +54,8 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。IOS XE 的 `CRYPTO_ENGINE-4-CSDL_COMPLIANCE_RSA_WEAK_KEYS`（RSA key 不符安全規範）與 `IOSXE-3-PLATFORM ... Stealthwatch Cloud is not initialized`（未設定 SWC 時被輪詢）也屬此類，判 `[INFO]`。
+- `show tech-support`：平台只依設備自己的 `show version` / `show inventory` 判斷，`show cdp neighbors detail` 中鄰居的版本字串不算；OBFL（`show logging onboard`，`MM/DD/YYYY` 開頭）的紀錄會標「OBFL 歷史紀錄」，可能是數年前的事件，`IOSXE-2-*_INSERTED/REMOVED` 判 `[INFO]`、`DIAGNOSTICS_FAILED` / `PS_FAULT` 判 `[FAIL]`（無原廠 mnemonic 文件）。`PKI-3-CRL_FETCH_FAIL` 等 CRL / trustpool 下載失敗判 `[INFO]`（FN72298、CSCvz79364）。
+- 9800 的 `SWPORT-4-MAC_CONFLICT`、PMK propagation failed、AP crash、`AAA-3-BADSERVERTYPEERROR` 只有 Cisco Community 佐證（標 `(community)`）；`AP_MSG_THRESHOLD`、`WLC_CONFIG_CHECKER_WARNING` 依真實 9800-CL 輸出的字樣判讀，未找到原廠文件。
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
