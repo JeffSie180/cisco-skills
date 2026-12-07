@@ -13,6 +13,7 @@ Python 3.9 compatible, stdlib only.
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import re
 import sys
@@ -819,32 +820,34 @@ def topo_findings(findings):
             for (host, ifn), n in counts.items() if n >= TOPO_THRESHOLD]
 
 
-def _member_admin_down(findings, i, host, member):
-    """Is the link event nearest to findings[i] for this member an admin shutdown?
-    NX-OS may log PORT_DOWN before or after IF_DOWN_ADMIN_DOWN, so look forward first, then back."""
-    links = [j for j, f in enumerate(findings) if f["pair"] == "link" and f["host"] == host and f["interface"] == member]
-    after = [j for j in links if j > i]
-    j = after[0] if after else (links[-1] if links else None)
-    return j is not None and findings[j]["status"] == "info"
+def _member_admin_down(findings, i, links):
+    """Is the link event nearest to findings[i] for this member an admin shutdown? links: sorted indices of
+    that member's link events. NX-OS may log PORT_DOWN before or after IF_DOWN_ADMIN_DOWN, so look forward
+    first, then back."""
+    if not links:
+        return False
+    k = bisect.bisect_right(links, i)
+    return findings[links[k] if k < len(links) else links[-1]]["status"] == "info"
 
 
 def resolve_recovered(findings):
     """A paired down followed later by up (same device, family, object) is marked recovered.
     A lineproto down on an interface whose last link event is an admin shutdown is info."""
-    last, admin = {}, set()
+    last, admin, links = {}, set(), {}
     for i, f in enumerate(findings):
         if f["pair"] and f["object"]:
             last[(f["host"], f["pair"], f["object"])] = i
         if f["pair"] == "link" and f["interface"]:
             key = (f["host"], f["interface"])
             admin.add(key) if f["status"] == "info" else admin.discard(key)
+            links.setdefault(key, []).append(i)  # built in order, so already sorted for bisect
     for i, f in enumerate(findings):
         if f["status"] != "issue" or not f["pair"] or not f["object"]:
             continue
         if f["pair"] == "lineproto" and (f["host"], f["interface"]) in admin:
             f["status"], f["cause"], f["next"] = "info", "介面被 shutdown，line protocol 隨之 down", []
             continue
-        if f["pair"] == "pcmember" and _member_admin_down(findings, i, f["host"], f["object"]):
+        if f["pair"] == "pcmember" and _member_admin_down(findings, i, links.get((f["host"], f["object"]))):
             f["status"], f["cause"], f["next"] = "info", "Port-channel 成員被 shutdown（確認是否刻意）", []
             continue
         j = last[(f["host"], f["pair"], f["object"])]

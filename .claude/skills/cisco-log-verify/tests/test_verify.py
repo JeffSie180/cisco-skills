@@ -481,6 +481,15 @@ assert by_status(r) == {"ok": ["Gi1/0/5"], "info": ["Gi1/0/6"], "issue": ["Gi1/0
 r = verify.analyze("HundredGigE0/0/0/1 is administratively down, line protocol is administratively down")
 assert by_status(r)["info"] == ["HundredGigE0/0/0/1"] and r["verdict"] == "HEALTHY", verify.render(r)
 
+# Port-channel member events must stay linear: 20000 used to take ~11 s (O(n^2) rescan), now ~0.4 s.
+import time  # noqa: E402
+pc = "\n".join("SW1 %%ETH_PORT_CHANNEL-5-PORT_DOWN: port-channel1: Ethernet1/%d is down" % (i % 48 + 1)
+               for i in range(20000)) + "\nSW1 %ETHPORT-5-IF_DOWN_ADMIN_DOWN: Interface Ethernet1/1 is down (Administratively down)"
+t0 = time.time()
+r = verify.analyze(pc)
+assert time.time() - t0 < 5, "pcmember resolution is slow again: %.1f s" % (time.time() - t0)
+assert sum(f["status"] == "info" and f["object"] == "Ethernet1/1" for f in r["findings"]) == 418, verify.render(r)[:500]
+
 # Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
 # verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
 # After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.
