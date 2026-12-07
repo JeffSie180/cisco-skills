@@ -19,6 +19,11 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    | AireOS WLC | `config paging disable`、`show msglog`、`show traplog` |
    | IOS XR | `terminal length 0`、`show logging`、`show ipv4 interface brief`、`show ipv6 interface brief` |
    | Cisco Business | `terminal datadump`、`show logging`、`show logging file` |
+   **客戶設備的 log 先去識別化再貼**：使用者要貼客戶的 log / `show tech-support` 時，先建議他在自己的電腦上執行 [scripts/sanitize.py](scripts/sanitize.py)，貼上輸出結果，不要貼原檔：
+   ```bash
+   python3 -I <skill-dir>/scripts/sanitize.py show_tech.txt -o clean.txt --map map.json
+   ```
+   IP（對應到 `10.x` / `2001:db8::`，netmask、`0.0.0.0`、`127.0.0.1` 不變）、MAC（三種格式，對應到 `02xx` locally administered）、hostname、domain、username、SNMP community、interface description、AP name、SSID、序號會換成一致的假值（同一個值在同一次執行中對應同一個假值，關聯不會斷）；password、secret、`key 7`、pre-shared-key、community、憑證直接換成 `<removed>`。interface 名稱、`%FAC-SEV-MNEMONIC`、時間戳、計數器、VLAN 編號不變，verify.py 的判讀結果相同。`--map` 寫出真值→假值對照表，只留在使用者本機，用來把結論對回真實設備；stderr 會印出各類型替換數量。看到使用者回報的是假值（`host1`、`10.0.1.5`）時，用假值回答，請他用對照表自己對回去。
 2. **存檔再執行**：把輸入寫到 scratchpad 的暫存檔，然後執行（Python 3.9+，只用 stdlib）：
    ```bash
    python3 -I <skill-dir>/scripts/verify.py /path/to/input.txt
@@ -59,11 +64,13 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
+- `sanitize.py` 依情境（`hostname`、prompt、`Device ID:`、syslog 前綴、`username`、`description` 等）找出名稱，再在全文替換；沒出現在這些情境的名稱（例如只出現在檔名、banner、WLC policy profile 名稱、`show interfaces status` 被截斷的 Name 欄）不會被換掉，`admin`、`cisco`、`public` 等通用字只在情境中替換。分享前仍要自己瀏覽一次輸出。
 
 ## 測試
 
 ```bash
 python3 -I <skill-dir>/tests/test_verify.py
+python3 -I <skill-dir>/tests/test_sanitize.py
 ```
 `tests/fixtures/` 為合成的範例資料（`doc_show/` 為原廠範例輸出）。`adversarial/` 的 110 組對抗輸入與 `adversarial_snapshot.txt` 比對，結果改變時測試失敗；確認新結果正確後以 `UPDATE_SNAPSHOT=1` 重跑上述指令更新 snapshot。解析器另以 networktocode/ntc-templates（Apache-2.0）的真實 IOS / NX-OS / IOS XR 輸出比對過；據此修正的格式以節錄（改過名稱）放在 test_verify.py。新增規則時同步加 fixture 與 assert。
 
