@@ -568,7 +568,7 @@ r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n
 assert [f["status"] for f in r["findings"]] == ["info", "info"], verify.render(r)  # no member: unused, not a fault
 
 # 9800 messages left UNKNOWN on a real 9800-CL show tech, now classified (17.18 System Message Guide, Docs 218395,
-# 221756, 220277, 222539; values made up). DOT11 CLIENT_DOT11_ERROR and DTLS REPLAY_ERROR_DTLS have no source: UNKNOWN.
+# 221756, 220277, 222539, CSCwc67885; values made up). DOT11 CLIENT_DOT11_ERROR has no source and stays UNKNOWN.
 w = "Dec  4 13:%02d:00.000 CST: %%%s: Chassis 1 R0/0: wncd: %s"
 r = verify.analyze("\n".join([
     w % (1, "CLIENT_EXCLUSION_SERVER-5-ADD_TO_EXCLUSIONLIST_REASON_DYNAMIC", "Client MAC: 0200.5e00.0001 was added to exclusion list associated with AP Name:AP-01, BSSID:MAC: 0200.5e00.0a01, reason:Wrong PSK"),
@@ -587,7 +587,7 @@ r = verify.analyze("\n".join([
 got = [(f["status"], f["layer"]) for f in r["findings"]]
 assert got == [("issue", "L2"), ("issue", "L2"), ("info", "L2"), ("recovered", "L7"), ("ok", "L7"), ("issue", "SYS"),
                ("issue", "SYS"), ("issue", "SYS"), ("info", "L3"), ("ok", "L7"), ("info", "SYS"), ("info", "L7"),
-               ("issue", "UNKNOWN")], got
+               ("info", "L4")], got
 assert "theft" in r["findings"][1]["cause"] and "Wrong PSK" in r["findings"][0]["cause"]
 
 # C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
