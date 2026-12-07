@@ -24,6 +24,8 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    python3 -I <skill-dir>/scripts/verify.py /path/to/input.txt
    ```
    需要結構化結果時加 `--json`。可一次給多個檔案；不給檔案則讀 stdin。
+   文字報告會把重複事件（同 status / layer / source / cause / 設備 / 物件）合併成一筆，顯示 `(xN)` 次數、第一筆與最後一筆 evidence，`next` 只列一次；每層最多列 30 組（依 FAIL → RCVD → INFO → OK、再依次數排序），其餘以「另有 N 組未列出」帶過。`--json` 保留每一筆 finding，另附 `groups` 摘要。
+   大檔（例如數十 MB 的 `show tech-support`）只看文字報告，或加 `--since 24h`（也可 `90m`、`7d`）只判讀最新時間戳往前該時段內的 syslog；不要把 `--json` 整份讀進 context。`--since` 以輸入中最新的時間戳為準（不是現在時間），沒有時間戳的行與 `show` 輸出一律保留，報告會列出略過幾行。
 3. **解讀結果**：
    - 第一行 `PLATFORM:` 是 script 依 log 特徵推測的 OS（例如 `NX-OS`、`AireOS WLC`）；推測錯或為 `unknown` 時，以使用者提供的 `show version` 為準。
    - `[FAIL]` 異常、`[ OK ]` 正常、`[RCVD]` 先 down 後已恢復、`[INFO]` 參考（例如 admin down）。

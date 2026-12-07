@@ -573,6 +573,51 @@ r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
 assert r["platforms"] == ["IOS XE"], r["platforms"]
 assert "Catalyst 9800 WLC (IOS XE)" in verify.analyze("cisco C9800-40-K9 (X86) processor")["platforms"]
 
+# Text report groups repeated events; JSON keeps every finding plus a groups summary.
+bpdu = "Dec  7 03:%02d:%02d.000: %%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port %s with BPDU Guard enabled. Disabling port."
+r = verify.analyze("\n".join(bpdu % (i // 60, i % 60, "GigabitEthernet1/0/1") for i in range(50)))
+assert len(r["findings"]) == 50 and r["issue_count"] == 50
+assert [(g["object"], g["count"]) for g in r["groups"]] == [("GigabitEthernet1/0/1", 50)], r["groups"]
+out = verify.render(r)
+assert "(x50)" in out and "first: Dec  7 03:00:00" in out and "last:  Dec  7 03:00:49" in out, out
+assert out.count("next:") == len(r["findings"][0]["next"]) and "VERDICT: ISSUES FOUND (50 issue(s))" in out, out
+n = verify.MAX_GROUPS + 5
+r = verify.analyze("\n".join(bpdu % (0, 0, "GigabitEthernet1/0/%d" % i) for i in range(1, n + 1)))
+out = verify.render(r)
+assert len(r["groups"]) == n and out.count("[FAIL]") == verify.MAX_GROUPS and "另有 5 組（5 筆）未列出" in out, out
+assert "evidence:" in out and "(x" not in out, out  # single findings print as before
+
+# --since: window ends at the newest timestamp in the input, not the wall clock.
+def since(text, window="24h"):
+    r = verify.analyze(text, verify.duration(window))
+    return sorted(f["object"] for f in r["findings"]), r["since_skipped"]
+up = "%%LINK-3-UPDOWN: Interface %s, changed state to down"
+for old, new in [("Dec  5 03:00:00.519 CST: ", "Dec  7 03:57:48.519 CST: "),   # IOS XE with time zone
+                 ("*Mar  1 00:01:02.345: ", "*Mar  2 01:01:02.345: "),           # clock never set
+                 ("2026 Dec  5 03:00:00 sw1 ", "2026 Dec  7 03:57:48 sw1 "),     # NX-OS, year in front
+                 ("12/05/2026 03:00:00 ", "12/07/2026 03:57:48 "),               # OBFL
+                 ("000012: Dec  5 03:00:00: ", "000013: Dec  7 03:57:48: ")]:    # sequence number in front
+    got = since(old + up % "Gi1/0/1" + "\n" + new + up % "Gi1/0/2")
+    assert got == (["Gi1/0/2"], 1), (old, got)
+assert since("Dec  6 04:00:00: " + up % "Gi1/0/1" + "\nDec  7 03:00:00: " + up % "Gi1/0/2") == (["Gi1/0/1", "Gi1/0/2"], 0)
+assert since("Dec  6 04:00:00: " + up % "Gi1/0/1" + "\nDec  7 03:00:00: " + up % "Gi1/0/2", "90m") == (["Gi1/0/2"], 1)
+# Dec -> Jan rollover: Jan is the newer year; a lone Mar next to Dec is an older event, not next year.
+assert since("Dec 31 23:30:00: " + up % "Gi1/0/1" + "\nJan  1 00:10:00: " + up % "Gi1/0/2" + "\nDec 29 00:00:00: " + up % "Gi1/0/3") \
+    == (["Gi1/0/1", "Gi1/0/2"], 1)
+assert since("Mar 12 10:00:00: " + up % "Gi1/0/1" + "\nDec  7 03:00:00: " + up % "Gi1/0/2") == (["Gi1/0/2"], 1)
+# No timestamp and show output are always kept.
+got = since("Dec  1 00:00:00: " + up % "Gi1/0/1" + "\nDec  7 00:00:00: " + up % "Gi1/0/2" + "\n" + up % "Gi1/0/3"
+            + "\nGigabitEthernet1/0/4 is up, line protocol is up (connected)")
+assert got == (["Gi1/0/2", "Gi1/0/3", "GigabitEthernet1/0/4"], 1), got
+assert "since_skipped" not in verify.analyze(up % "Gi1/0/1")
+assert "--since: 略過 1 行" in verify.render(verify.analyze("Dec  1 00:00:00: " + up % "Gi1/0/1" + "\nDec  7 00:00:00: " + up % "Gi1/0/2", verify.duration("1d")))
+for bad in ("24", "1w", "h", "-1h"):
+    try:
+        verify.duration(bad)
+        raise AssertionError(bad)
+    except verify.argparse.ArgumentTypeError:
+        pass
+
 # Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
 # verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
 # After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.
