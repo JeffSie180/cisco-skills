@@ -34,6 +34,8 @@ Wi-Fi 問題也依 OSI 分層，但「鏈路」分成兩段：**client ↔ AP**�
 
 - Client 連上但拿不到 IP：WLAN 對應的 VLAN / policy profile 錯、上游 trunk 沒放 VLAN（`show interfaces trunk`）。
 - FlexConnect local switching：VLAN 在 AP 那一端的 switch port trunk。
+- **Client exclusion**（9800）：`%CLIENT_EXCLUSION_SERVER-5-ADD_TO_EXCLUSIONLIST_REASON_DYNAMIC ... reason:Wrong PSK` 代表 client 的 PSK 4-way handshake 失敗，重複失敗後被暫時排除，期滿自動解除；`%CLIENT_ORCH_LOG-5-ADD_TO_EXCLUSIONLIST_REASON ... IP theft` 代表另一台設備用了相同 IP / MAC。查 `show wireless exclusionlist`、`show wireless stats client delete reasons`、`show wireless client mac-address <mac> detail`、`show wireless device-tracking database ip <ip>`（Doc 218395）。Exclusion 是防暴力猜 PSK 的保護，不建議關閉；從 exclusion list 移除 client 或改 PSK 都要先跟使用者確認。
+- **PMK propagation failed**（9800，`%APMGR_TRACE_MESSAGE-3-WLC_EXEC_MSG ... PMK propagation (Bulk|Incremental) failed to destination <AP>`）：WLC 無法把 client 的 PMK cache 同步到其他 AP，影響 802.11r（FT）/ OKC / PMK caching 快速漫遊，client 漫遊時要重跑完整認證（802.1X 時明顯變慢）。PMK cache 只在同一個**自訂 site tag** 的 AP 之間共用，`default-site-tag` 不會同步；client 在不同 site tag 的 AP 之間漫遊也拿不到 cache (community)。查 `show ap tag summary`、`show wireless tag site summary`，看 AP 是否在 default site tag 或被分散到不同 site tag。
 
 ### L3/L4：AP ↔ WLC（CAPWAP）
 
@@ -68,6 +70,8 @@ Wi-Fi 問題也依 OSI 分層，但「鏈路」分成兩段：**client ↔ AP**�
 - [Understand and Troubleshoot CAPWAP Keepalives on Catalyst 9800 (Doc 226195, es_mx)](https://www.cisco.com/c/es_mx/support/docs/wireless/wireless-lan-controller-software/226195-understand-and-troubleshoot-capwap.html)（RA trace 中的 Disjoined 範例與 ap history 的 Joined）
 - [Field Notice FN63942](https://www.cisco.com/c/en/us/support/docs/field-notices/639/fn63942.html)（`CAPWAP DTLS session closed for AP` 範例）
 - [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)
+- [Troubleshoot Catalyst 9800 Client Connectivity (Doc 218395)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218395-troubleshoot-catalyst-9800-client-connec.html)（client exclusion、delete reasons、device-tracking 指令）
+- [Cisco Community: 9800 802.11r cache not propagated to APs](https://community.cisco.com/t5/wireless/cisco-vwlc-9800-11r-cache-information-not-propagated-from-wlc-to/m-p/4773545)（default site tag 不同步 PMK，改用自訂 site tag；community）
 - [Catalyst 9800 Common Troubleshooting (Doc 213970)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/213970-catalyst-9800-wireless-controllers-commo.html)
 - [Understand the AP Join Process with the 9800 (Doc 221056)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9120axe-access-point/221056-understand-the-ap-join-process-with-the.html)
 - [Troubleshoot a Lightweight AP that Fails to Join a WLC (Doc 119286)](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/119286-lap-notjoin-wlc-tshoot.html)
