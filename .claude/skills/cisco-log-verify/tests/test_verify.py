@@ -523,7 +523,7 @@ assert [(f["object"], f["status"]) for f in r["findings"]] == [("BVI10", "ok")],
 
 # C9300 show tech (real device, names changed): show history all repeats the syslog, so the same timestamped
 # line counts once; RSA weak-key and Stealthwatch messages are info (community); etherchannel summary rows.
-mf = "Dec  7 03:57:48.519: %SW_MATM-4-MACFLAP_NOTIF: Host dab2.df1f.87bf in vlan 20 is flapping between port Po21 and port Te1/1/8"
+mf = "Dec  7 03:57:48.519: %SW_MATM-4-MACFLAP_NOTIF: Host 0200.5e00.0001 in vlan 20 is flapping between port Po21 and port Te1/1/8"
 r = verify.analyze("\n".join([mf, "CMD: 'show version' 11:21:26 GMT Mon Dec 7 2026", mf]))
 assert r["issue_count"] == 1, verify.render(r)
 r = verify.analyze("%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down\n" * 2)
@@ -545,7 +545,7 @@ assert "Gi1/0/2 suspended" in r["findings"][2]["cause"] and "Gi1/0/4 stand-alone
 # carries the neighbors' banners: they must not set the platform.
 r = verify.analyze("Cisco IOS XE Software, Version 17.12.04\n"
                    "Platform: cisco C9800-CL,  Capabilities: Router IGMP\n"
-                   " description New-C9800-Server\n"
+                   " description Lab-C9800-Uplink\n"
                    "Cisco Nexus Operating System (NX-OS) Software, Version 6.0(2)A7(2)\n"
                    "Primary Cisco Controller Name                   : WLC_A\n"
                    "Product Name: Cisco Controller  Product Version: 7.0.220.0\n")
@@ -556,12 +556,12 @@ r = verify.analyze(
     "01/06/2026 09:13:34 %IOSXE-2-TRANSCEIVER_INSERTED :  186  : LAST :  Transceiver module inserted in TenGigabitEthernet1/3/0/8\n"
     "Mar 16 13:51:00 TPE: %PKI-3-CRL_FETCH_FAIL: CRL fetch for trustpoint DNAC-CA failed\n"
     "Dec  4 13:49:20.794 CST: %AAA-3-BADSERVERTYPEERROR: Cannot process accounting server type tacacs+ (UNKNOWN)\n"
-    "Dec  4 13:39:09.966 CST: %APMGR_TRACE_MESSAGE-3-WLC_EXEC_MSG: Chassis 1 R0/0: wncd: % Error: 6871.6175.4500  PMK propagation (Bulk) failed to destination 6871.611d.a520\n"
-    "Dec  4 13:37:22.100 CST: %SWPORT-4-MAC_CONFLICT: Chassis 1 F0: cpp_cp_svr: Dynamic mac 7032.178F.E96D from GigabitEthernet2 conflict with WlClient\n")
+    "Dec  4 13:39:09.966 CST: %APMGR_TRACE_MESSAGE-3-WLC_EXEC_MSG: Chassis 1 R0/0: wncd: % Error: 0200.5e00.0a01  PMK propagation (Bulk) failed to destination 0200.5e00.0a02\n"
+    "Dec  4 13:37:22.100 CST: %SWPORT-4-MAC_CONFLICT: Chassis 1 F0: cpp_cp_svr: Dynamic mac 0200.5E00.0002 from GigabitEthernet2 conflict with WlClient\n")
 got = [(f["status"], f["layer"]) for f in r["findings"]]
 assert got == [("issue", "L1"), ("info", "L1"), ("info", "L7"), ("issue", "L7"), ("issue", "L2"), ("issue", "L2")], got
 assert r["findings"][0]["cause"].startswith("OBFL 歷史紀錄（07/20/2026"), r["findings"][0]["cause"]
-q = "Dec  4 13:4%d:00.000 CST: %%CAPWAPAC_SMGR_TRACE_MESSAGE-4-AP_MSG_THRESHOLD: Chassis 1 R0/0: wncd: Warning : Mac: 6871.6175.4500 Session-IP: 10.0.0.5[5256] 10.0.0.1[5246] Capwap messages are queued for %s"
+q = "Dec  4 13:4%d:00.000 CST: %%CAPWAPAC_SMGR_TRACE_MESSAGE-4-AP_MSG_THRESHOLD: Chassis 1 R0/0: wncd: Warning : Mac: 0200.5e00.0a01 Session-IP: 10.0.0.5[5256] 10.0.0.1[5246] Capwap messages are queued for %s"
 r = verify.analyze(q % (1, "longer than 3 seconds, turning on client throttling") + "\n" + q % (2, "less than 1 seconds, turning off client throttling"))
 assert [f["status"] for f in r["findings"]] == ["recovered", "ok"], verify.render(r)
 r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n22     Po22(SD)         -\n")
