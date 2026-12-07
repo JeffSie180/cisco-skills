@@ -1,0 +1,5 @@
+IP Interface Status for VRF "test"(3)
+
+interface IP Address Interface Status
+Vlan10 172.16.1.101 protocol-up/link-up/admin-up
+Host-A(config-if)#

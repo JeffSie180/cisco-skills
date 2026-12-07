@@ -1,0 +1,9 @@
+switch# show ip interface ethernet 1/5 
+IP Interface Status for VRF "default"(1)
+Ethernet1/5, Interface status: protocol-down/link-down/admin-up, iod: 11,
+  IP address: 192.0.0.1, IP subnet: 192.0.0.0/24
+  IP broadcast address: 255.255.255.255
+  IP multicast groups locally joined: none
+  IP MTU: 1500 bytes (using link MTU)
+  IP primary address route-preference: 0, tag: 0
+  IP proxy ARP : disabled

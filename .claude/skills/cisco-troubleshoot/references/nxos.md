@@ -19,6 +19,7 @@
 | `show interface Ethernet1/5` | 首行 `Ethernet1/5 is down (Link not connected)` / `(Link failure)` / `(errDisabled)` / `(Administratively down)`；計數器 `CRC`、`runts`、`giants`、`input error`、`output error`、`input/output discard`；10.2(1) 起另有 `Stomped CRC` |
 | `show interface counters errors non-zero` | 只列非零錯誤（`FCS-Err`、`Rcv-Err`、`OutDiscards`、`Stomped-CRC` 等） |
 | `show interface status` | `connected`、`notconnec`、`sfpAbsent`、`xcvrAbsen`、`disabled`、`errDisabled` |
+| `show interface brief` | Ethernet / Port-channel 區段看 `Status` 與 `Reason`（`SFP not inserted`、`Link not connected`、子介面 `Configuration Incomplete`）；另有 mgmt0、SVI（`Interface Secondary VLAN(Type) Status Reason`）、loopback 區段 |
 | `show interface Ethernet1/5 transceiver details` | DOM 值與 alarm/warning 門檻 |
 | `show environment` | `PLATFORM-2-PS_FAIL`、FAN、`MOD_TEMP` 告警的狀態 |
 
@@ -28,7 +29,7 @@ Link flap（Doc 221572）：`%ETHPORT-5-IF_DOWN_LINK_FAILURE` 反覆出現 → �
 
 ## L2 Data Link
 
-- err-disabled：`show interface status err-disabled`。**errdisable recovery 預設關閉**；開啟後預設 interval 300 秒（範圍 30–65535），`errdisable recovery cause <cause>`。
+- err-disabled：`show interface status err-disabled`（`Status` 為 `down`，`Reason` 如 `BPDUGuard errDisable`）。**errdisable recovery 預設關閉**；開啟後預設 interval 300 秒（範圍 30–65535），`errdisable recovery cause <cause>`。
 - Port-channel：`show port-channel summary`（`(P)` up in port-channel、`(s)` suspended、`(D)` down）。
 - STP：`show spanning-tree`、`show spanning-tree blockedports`、`show spanning-tree inconsistentports`。
 - MAC move：`%L2FM-4-L2FM_MAC_MOVE` → `show mac address-table address <mac>`。
@@ -85,6 +86,8 @@ OSPF log（N9K Routing Messages Reference 10.5(2)F）：`%OSPF-5-ADJCHANGE: Nbr 
 
 - [Troubleshoot Link Flap Issue on Nexus 9000 (Doc 221572)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/221572-troubleshoot-link-flap-issue-on-nexus-90.html)
 - [Identify and Trace Nexus 9000 Cloud Scale ASIC CRC (Doc 216239)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/216239-nexus-9000-cloud-scale-asic-crc-identifi.html)（`show interface` 與 `counters errors` 範例、Stomped CRC）
+- [Nexus 5500 Interfaces Command Reference: Show Commands](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus5500/sw/interfaces/command/cisco_nexus5500_interfaces_command_ref/show_commands.html)（`show interface brief`、`status err-disabled` 範例）
+- [Understand and Configure Nexus 9000 vPC with Best Practices (Doc 218333)](https://www.cisco.com/c/en/us/support/docs/switches/nexus-9000-series-switches/218333-understand-and-configure-nexus-9000-vpc.html)（`show ip interface brief` 範例）
 - [Troubleshoot vPC Inconsistency Issues on Nexus (Doc 217989)](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/nx-os-software/217989-troubleshoot-vpc-inconsistency-issues-on.html)
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)（ETHPORT、VPC 等）
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)（OSPF）

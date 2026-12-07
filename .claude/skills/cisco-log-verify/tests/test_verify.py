@@ -423,6 +423,34 @@ assert len(issues(r)) == 8 and all(f["cause"] == "Down/Down" for f in issues(r))
 assert {f["source"] for f in r["findings"]} == {"show ipv6 interface brief"}
 assert sorted(f["interface"] for f in r["findings"] if f["cause"] == "Shutdown") == ["Bundle-Ether10", "Bundle-Ether1905"]
 
+# NX-OS brief layouts from Cisco docs: Nexus 5500 Interfaces CR (show interface brief, status err-disabled),
+# N9K Doc 218333 (show ip interface brief), Nexus 6000 Unicast Routing CR (show ip interface).
+def by_status(r):
+    return {st: sorted(f["interface"] for f in r["findings"] if f["status"] == st) for st in ("ok", "info", "issue")}
+r = doc("n5500_cr_show_int_brief_full.txt")
+b = by_status(r)
+assert r["platforms"] == ["NX-OS"] and r["verdict"] == "HEALTHY", verify.render(r)
+assert {"Po10", "Po4000", "mgmt0", "Eth1/1", "Eth2/5"} <= set(b["ok"]) and "Vlan1" in b["info"], b
+assert len(r["findings"]) == 46 + 2 + 1 + 1, len(r["findings"])  # every Ethernet, Po, mgmt0 and SVI row
+r = doc("n5500_cr_show_int_brief_fex.txt")
+b = by_status(r)
+assert b["issue"] == ["Eth1/5.2"] and issues(r)[0]["layer"] == "L3", verify.render(r)
+assert {"Po100", "mgmt0", "Vlan1", "Vlan100", "Lo10", "Eth1/19", "Eth100/1/15"} <= set(b["ok"]), b
+r = doc("n5500_cr_show_int_status_errdis.txt")
+assert r["platforms"] == ["NX-OS"] and len(issues(r, "L2")) == 19 and "BPDUGuard" in issues(r)[0]["cause"], verify.render(r)
+r = doc("n9k_218333_show_ip_int_brief.txt")
+assert r["platforms"] == ["NX-OS"] and by_status(r)["ok"] == ["Vlan10"], verify.render(r)
+r = doc("n6k_cr_show_ip_int.txt")
+assert [(f["interface"], f["layer"], f["source"]) for f in issues(r)] == [("Ethernet1/5", "L1", "show ip interface")]
+# synthetic rows in the same layouts: SVI down for a non-admin reason, mgmt0 down, loopback shutdown
+r = verify.analyze("Port   VRF          Status IP Address                              Speed    MTU\n"
+                   "mgmt0  --           down   192.168.10.37                           auto     1500\n"
+                   "Interface Secondary VLAN(Type)                    Status Reason\n"
+                   "Vlan20    --                                      down   VLAN/BD is down\n"
+                   "Interface     Status     Description\n"
+                   "Lo1           down       --")
+assert by_status(r) == {"ok": [], "info": ["Lo1"], "issue": ["Vlan20", "mgmt0"]}, by_status(r)
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")

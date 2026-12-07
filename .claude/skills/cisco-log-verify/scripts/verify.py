@@ -469,9 +469,21 @@ BGP_ADDR_ONLY = re.compile(r"^" + BGP_ADDR + r"$")  # long IPv6 neighbor: counte
 BGP_WRAPPED = re.compile(r"^" + BGP_COLS[len(r"\s+"):])  # same columns, minus the address
 STATUS_ROW = re.compile(r"^(\S+)\s.*?\b(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
                         r"|sfpAbsent|xcvrAbsen\w*)\s+(\S+)\s+(\S+)\s+(\S+)")
-# shortcut: NX-OS brief layouts are from typical output, not from a fetched doc page.
+# NX-OS show interface brief (Nexus 5500 Interfaces CR samples): Ethernet / Port-channel rows, then mgmt0
+# ("Port VRF Status IP Address"), SVI ("Interface Secondary VLAN(Type) Status Reason") and loopback sections.
 NX_IF_BRIEF = re.compile(r"^((?:Eth|Po)\S+)\s+\S+\s+eth\s+\S+\s+(up|down)\s+(.+?)(?:\s{2,}|$)")
-NX_IP_BRIEF = re.compile(r"^(\S+)\s+(\S+)\s+protocol-(up|down)/link-(up|down)/admin-(up|down)")
+NX_BRIEF_SECTIONS = [(re.compile(r"^Port\s+VRF\s+Status\s+IP Address"), "mgmt"),
+                     (re.compile(r"^Interface\s+Secondary VLAN\(Type\)\s+Status\s+Reason"), "svi"),
+                     (re.compile(r"^Interface\s+Status\s+Description"), "lo"),
+                     (re.compile(r"^(?:Ethernet|Port-channel)\s+VLAN\s+Type"), "")]
+NX_MGMT_ROW = re.compile(r"^(mgmt\d+)\s+\S+\s+(up|down)\b")
+NX_SVI_ROW = re.compile(r"^(Vlan\d+)\s+\S+\s+(up|down)\s+(.*?)\s*$")
+NX_LO_ROW = re.compile(r"^(Lo\d+)\s+(up|down)\b")
+# NX-OS show interface status err-disabled: "Eth114/1/27  --  down  BPDUGuard errDisable" (N5500 Interfaces CR)
+NX_ERRDIS_ROW = re.compile(r"^(\S+)\s.*?\sdown\s+(\S.*?errDisable\S*)\s*$")
+# NX-OS show ip interface brief "Vlan10 172.16.1.101 protocol-up/link-up/admin-up" (Doc 218333) and the
+# show ip interface header "Ethernet1/5, Interface status: protocol-down/link-down/admin-up, iod: 11," (N6K CR)
+NX_IP_BRIEF = re.compile(r"^(\S+?)(?:,\s+Interface status:|\s+\S+)\s+protocol-(up|down)/link-(up|down)/admin-(up|down)")
 # IOS XR show ipv4/ipv6 interface brief: Vrf-Name column is optional (Cisco 8000 System Management CR has 4 columns,
 # the IPv4 ACL config guide 5); the ACL guide writes "HundredGigE 0/0/0/0" with a space.
 XR_IP_BRIEF = re.compile(r"^([A-Za-z][A-Za-z-]*) ?(\d\S*)\s+(\S+)\s+(Up|Down|Shutdown)\s+(Up|Down)(?:\s+\S+)?\s*$")
@@ -492,6 +504,7 @@ def parse_show(lines):
     bgp_pending = ""
     err_cols = []
     brief_src = "show ipv4 interface brief"
+    nx_section = ""
     stomped, crc_found = {}, []  # iface -> stomped count; (finding, counter, value) to re-check after the loop
     for raw in lines:
         line = raw.rstrip()
@@ -546,6 +559,10 @@ def parse_show(lines):
             continue
         if re.match(r"^\S+ is \S", s) and IF_NAME.match(s):
             current_if = ""  # unrecognized header (e.g. "is deleted"): stop attributing counters
+        sec = next((name for rx, name in NX_BRIEF_SECTIONS if rx.match(s)), None)
+        if sec is not None:
+            nx_section = sec
+            continue
         m = ERR_TABLE_HDR.match(s)
         if m:
             cols = m.group(1).split()
@@ -584,6 +601,32 @@ def parse_show(lines):
         if DUPLEX_HALF.search(s) and current_if:
             out.append(finding("L1", "issue", "show interfaces", "Half-duplex：確認是否 duplex mismatch",
                                ["show interfaces {if} | include duplex"], s, iface=current_if))
+        m = (nx_section == "mgmt" and NX_MGMT_ROW.match(s)) or (nx_section == "lo" and NX_LO_ROW.match(s))
+        if m:
+            down = m.group(2) == "down"
+            mgmt = m.group(1).startswith("mgmt")
+            out.append(finding("L1" if mgmt and down else "L3", "issue" if mgmt and down else "info" if down else "ok",
+                               "show interface brief", ("管理介面 down（out-of-band 管理與 vPC keepalive 可能受影響）"
+                                                        if mgmt else "loopback down（通常為 shutdown）") if down else "up",
+                               ["show interface {if}"] if mgmt and down else [], s, iface=m.group(1)))
+            continue
+        m = nx_section == "svi" and NX_SVI_ROW.match(s)
+        if m:
+            ifn, st, reason = m.groups()
+            if st == "up":
+                out.append(finding("L3", "ok", "show interface brief", "SVI up", [], s, iface=ifn))
+            elif "administratively down" in reason.lower():
+                out.append(finding("L3", "info", "show interface brief", "SVI shutdown", [], s, iface=ifn))
+            else:
+                out.append(finding("L2", "issue", "show interface brief", "SVI down（%s）：VLAN 沒有 up 的成員 port 或 VLAN 不存在" % reason,
+                                   ["show vlan id %s" % ifn[4:], "show interface {if}"], s, iface=ifn))
+            continue
+        m = NX_ERRDIS_ROW.match(s)
+        if m and IF_NAME.match(m.group(1)):
+            out.append(finding("L2", "issue", "show interface status err-disabled", "error-disabled（%s）" % m.group(2),
+                               ["show interface status err-disabled", "show logging logfile | include {if}"],
+                               s, iface=m.group(1)))
+            continue
         m = NX_IF_BRIEF.match(s)
         if m and IF_NAME.match(m.group(1)):
             ifn, st, reason = m.groups()
@@ -595,6 +638,9 @@ def parse_show(lines):
                                    ["show interface status err-disabled"], s, iface=ifn))
             elif any(x in r for x in NX_INFO_REASONS):
                 out.append(finding("L1", "info", "show interface brief", "down（%s）" % reason, [], s, iface=ifn))
+            elif "configuration incomplete" in r:
+                out.append(finding("L3", "issue", "show interface brief", "子介面設定不完整（%s，如缺 encapsulation dot1q）" % reason,
+                                   ["show running-config interface {if}"], s, iface=ifn))
             else:
                 lay = "L2" if PORT_CHANNEL.match(ifn) else "L1"
                 out.append(finding(lay, "issue", "show interface brief", "down（%s）" % reason,
@@ -602,15 +648,16 @@ def parse_show(lines):
             continue
         m = NX_IP_BRIEF.match(s)
         if m and IF_NAME.match(m.group(1)):
-            ifn, ip, proto, link, admin = m.groups()
+            ifn, proto, link, admin = m.groups()
+            src = "show ip interface" if "Interface status:" in s else "show ip interface brief"
             if admin == "down":
-                out.append(finding("L3", "info", "show ip interface brief", "admin down", [], s, iface=ifn))
+                out.append(finding("L3", "info", src, "admin down", [], s, iface=ifn))
             elif proto == "down":
                 lay = "L1" if link == "down" else "L2"
-                out.append(finding(lay, "issue", "show ip interface brief", "protocol-down/link-%s" % link,
+                out.append(finding(lay, "issue", src, "protocol-down/link-%s" % link,
                                    ["show interface {if}"], s, iface=ifn))
             else:
-                out.append(finding("L3", "ok", "show ip interface brief", "up", [], s, iface=ifn))
+                out.append(finding("L3", "ok", src, "up", [], s, iface=ifn))
             continue
         if XR_BRIEF_HDR.match(s):
             brief_src = "show ipv6 interface brief" if "IPv6" in s else "show ipv4 interface brief"
@@ -813,7 +860,8 @@ def client_fail_findings(findings):
 # Platform hints: (label, regex). Several may match mixed input.
 PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
     ("NX-OS", r"Cisco Nexus Operating System|%ETHPORT-|%ETH_PORT_CHANNEL-|%VPC-|%L2FM-|vPC domain id"
-              r"|^\s*admin state is (?:up|down),|Stomped.CRC"),
+              r"|^\s*admin state is (?:up|down),|Stomped.CRC|^Ethernet\s+VLAN\s+Type\s+Mode\s+Status\s+Reason"
+              r"|IP Interface Status for VRF|Interface status: protocol-|\serrDisable\s*$"),
     ("IOS XR", r"Cisco IOS XR Software|(?:^|\s)(?:RP|LC|SP)/\d+/\S+?:|%PKT_INFRA-|%ROUTING-"
                r"|^Interface\s+IP(?:v6)?-Address\s+Status\s+Protocol\b"),
     ("Catalyst 9800 WLC (IOS XE)", r"C9800|%CAPWAPAC_SMGR|\{wncd_"),
