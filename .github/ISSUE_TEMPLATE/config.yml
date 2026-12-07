@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: README（安裝、用法、支援範圍）
+    url: https://github.com/JeffSie180/cisco-skills#readme
+    about: 開 issue 前請先看 README 的支援範圍與限制。

@@ -113,6 +113,12 @@ claude plugin eval . --runs 2 --no-publish --allow-tools Bash --max-cost-usd 10
 
 新增規則時在 `verify.py` 修改，並同步加 fixture 與 assert；規則表只放在 script 中，SKILL.md 不重複列出。
 
+## 貢獻
+
+- **回報判讀錯誤**：用 [判讀錯誤回報](https://github.com/JeffSie180/cisco-skills/issues/new?template=misread.yml) issue template，附上平台 / 版本、輸入、verify.py 輸出與預期結果。貼上前先移除 IP、hostname、MAC、username、password。新指令或平台請用 [新指令 / 平台支援請求](https://github.com/JeffSie180/cisco-skills/issues/new?template=feature.yml)。
+- **PR 流程**：從 `main` 開 feature branch → 開 PR（依 PR template 勾選：測試通過、新規則有 fixture 與 assert、附來源或標 `(community)`、fixture 不含客戶資料）→ CI 測試與 Claude 自動 review → merge。在 PR 或 issue 留言 `@claude` 可再請 Claude 回答或修改。
+- **維護者設定**：Claude review（`.github/workflows/claude-review.yml`，使用 `anthropics/claude-code-action@v1`）需要 repo admin 在 Claude Code 執行 `/install-github-app`（安裝 Claude GitHub App 並設定 secret；若它提議新增 workflow 檔可略過，本 repo 已有），或手動安裝 [Claude GitHub App](https://github.com/apps/claude) 後在 repo 新增 `ANTHROPIC_API_KEY` secret（或 Pro / Max 用 `claude setup-token` 產生的 `CLAUDE_CODE_OAUTH_TOKEN`，二擇一）。沒設 secret 時 Claude review 無法運作，`test` workflow 不受影響。來自 fork 的 PR 不會觸發 Claude review。
+
 ## 原廠參考文件
 
 主要來源（查閱日 2026-12-06，使用前請以 Cisco 官網為準）：
