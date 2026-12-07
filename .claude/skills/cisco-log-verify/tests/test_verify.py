@@ -468,6 +468,19 @@ r = verify.analyze("Port   VRF          Status IP Address                       
                    "Lo1           down       --")
 assert by_status(r) == {"ok": [], "info": ["Lo1"], "issue": ["Vlan20", "mgmt0"]}, by_status(r)
 
+# Audit fixes: an all-up IOS ip brief is HEALTHY (was NO INPUT); a description containing a status word must not
+# override the Status column; IOS XR admin down ("line protocol is administratively down") is read.
+r = verify.analyze("Interface              IP-Address      OK? Method Status                Protocol\n"
+                   "GigabitEthernet0/0     10.0.0.1        YES manual up                    up")
+assert r["verdict"] == "HEALTHY" and by_status(r)["ok"] == ["GigabitEthernet0/0"], verify.render(r)
+r = verify.analyze("Port      Name               Status       Vlan       Duplex  Speed Type\n"
+                   "Gi1/0/5   was err-disabled   connected    1          a-full a-1000 10/100/1000BaseTX\n"
+                   "Gi1/0/6   srv connected      notconnect   1            auto   auto 10/100/1000BaseTX\n"
+                   "Gi1/0/7   uplink             err-disabled 1            auto   auto 10/100/1000BaseTX")
+assert by_status(r) == {"ok": ["Gi1/0/5"], "info": ["Gi1/0/6"], "issue": ["Gi1/0/7"]}, by_status(r)
+r = verify.analyze("HundredGigE0/0/0/1 is administratively down, line protocol is administratively down")
+assert by_status(r)["info"] == ["HundredGigE0/0/0/1"] and r["verdict"] == "HEALTHY", verify.render(r)
+
 # Adversarial inputs (fixtures/adversarial/, written to break the parser across all OSes) against a snapshot of
 # verdict, platforms and each finding's status/layer/source/interface (cause wording is left out on purpose).
 # After an intended change: UPDATE_SNAPSHOT=1 python3 -I tests/test_verify.py, then review the snapshot diff.

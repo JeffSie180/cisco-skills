@@ -280,6 +280,7 @@
    ok L1 %LINK-3-UPDOWN GigabitEthernet1/0/5
    ok L2 %LINEPROTO-5-UPDOWN GigabitEthernet1/0/5
 == r02_ios_show.txt | ISSUES FOUND (1) | unknown
+   ok L3 show ip interface brief GigabitEthernet0/0
    issue L2 show ip interface brief GigabitEthernet0/1
    info L3 show ip interface brief GigabitEthernet0/2
 == r03_ios_bgp_sum.txt | HEALTHY (0) | unknown

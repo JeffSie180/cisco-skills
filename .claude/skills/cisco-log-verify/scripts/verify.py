@@ -433,7 +433,7 @@ def parse_text(line):
 
 # --- `show` output checks -------------------------------------------------------------
 
-SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down)(?: \(([^)]+)\))?, line protocol is (up|down)(?: \(([^)]+)\))?")
+SHOW_IF_HDR = re.compile(r"^(\S+) is (up|down|administratively down)(?: \(([^)]+)\))?, line protocol is (up|down|administratively down)(?: \(([^)]+)\))?")  # XR admin down repeats it
 # NX-OS: "Ethernet1/14 is down (errDisabled)" / "Ethernet1/1 is up" (no ", line protocol is")
 NX_IF_HDR = re.compile(r"^(\S+) is (up|down)(?: \((.+)\))?\s*$")
 NX_INFO_REASONS = ("link not connected", "administratively down", "sfp not inserted", "xcvr not inserted")
@@ -467,7 +467,7 @@ BGP_COLS = r"\s+\d+\s+[\d.]+(?:\s+\d+){5}\s+\S+\s+(\S+(?: \([^)]*\))?)\s*$"
 BGP_SUM = re.compile(r"^" + BGP_ADDR + BGP_COLS)
 BGP_ADDR_ONLY = re.compile(r"^" + BGP_ADDR + r"$")  # long IPv6 neighbor: counters wrap to the next line
 BGP_WRAPPED = re.compile(r"^" + BGP_COLS[len(r"\s+"):])  # same columns, minus the address
-STATUS_ROW = re.compile(r"^(\S+)\s.*?\b(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
+STATUS_ROW = re.compile(r"^(\S+)\s(?:.*\s)?(connected|notconnec\w*|err-disabled|errDisabled|disabled|monitoring"
                         r"|sfpAbsent|xcvrAbsen\w*)\s+(\S+)\s+(\S+)\s+(\S+)")
 # NX-OS show interface brief (Nexus 5500 Interfaces CR samples): Ethernet / Port-channel rows, then mgmt0
 # ("Port VRF Status IP Address"), SVI ("Interface Secondary VLAN(Type) Status Reason") and loopback sections.
@@ -720,6 +720,8 @@ def parse_show(lines):
                 lay = "L1" if st == "down" else "L2"
                 out.append(finding(lay, "issue", "show ip interface brief", "%s/%s：往 %s 查" % (st, proto, lay),
                                    ["show interfaces {if}"], s, iface=ifn))
+            else:
+                out.append(finding("L3", "ok", "show ip interface brief", "up/up", [], s, iface=ifn))
             continue
         m = OSPF_NBR.match(s)
         if m:
