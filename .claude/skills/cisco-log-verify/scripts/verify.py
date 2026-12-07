@@ -295,6 +295,10 @@ SYSLOG_RULES = [
     (r"DTLS", r"REPLAY_ERROR_DTLS", None, "L4", "info",
      "DTLS anti-replay 丟棄重複或過舊 sequence 的封包：零星出現通常無影響（CSCwc67885）；同一來源大量出現或伴隨 AP disjoin / mobility down 再查",
      ["show ap summary", "show wireless mobility summary"]),
+    # Seen on a real 9800-CL ("Error in Received AID '0' in Association Request"); no Cisco doc, read from the text.
+    (r"DOT11_LOG", r"CLIENT_DOT11_ERROR", None, "L2", "info",
+     "Client 的 802.11 association request 欄位異常（例如 AID 0），WLC 丟棄該次請求；零星出現多為 client driver 問題，同一 client 持續出現再查 client 端（未找到原廠文件）",
+     ["show wireless client mac-address <mac> detail"]),
     (r"CW_LIC", r"AP_AIR_STATE", None, "SYS", "info", "AP 授權狀態變更為 AIR（例行，未找到原廠文件）", []),
     # Seen on a real 9800-CL show tech; no Cisco doc found for the wording.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", r"turning off client throttling", "L4", "ok",
