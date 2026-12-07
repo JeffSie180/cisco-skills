@@ -18,6 +18,18 @@ LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interfa
 
 開頭是 node（`RP/0/RP0/CPU0`、`LC/0/4/CPU0`），之後是 process[pid]。Tag 為 `%GROUP-FACILITY-SEV-MNEMONIC`。
 
+常見查修相關訊息（原廠範例）：
+
+```
+%ROUTING-OSPF-5-ADJCHG : Process 66, Nbr 10.10.66.155 on GigabitEthernet0/1/0/8 in area 0 from FULL to DOWN, Neighbor Down: dead timer expired
+%ROUTING-BGP-5-ADJCHANGE : neighbor 10.10.10.4 Up (VRF: default) (AS: 4)
+%ROUTING-BGP-5-ADJCHANGE_DETAIL : neighbor 10.10.10.10 Down - BGP Notification received, maximum number of prefixes reached ...
+%SECURITY-LOGIN-4-AUTHEN_FAILED : Failed authentication attempt by user lab  from 'console' on 'con0_RP0_CPU0'
+%SECURITY-SSHD-4-INFO_FAILURE : Failed authentication attempt by user lab  from '192.168.122.1' on 'vty0'
+```
+
+登入失敗的 username 預設顯示為 unknown，7.10.1 起可用 `aaa display-login-failed-users` 顯示。
+
 ## 指令對照
 
 | 用途 | IOS | IOS XR |
@@ -36,5 +48,9 @@ LC/0/4/CPU0:Jun 29 12:51:26.887 : ifmgr[142]: %PKT_INFRA-LINK-3-UPDOWN : Interfa
 ## 參考
 
 - [Cisco 8000 System Monitoring Command Reference: Logging Services](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)
+- [ASR 9000 System Security Configuration Guide 24.x: Configuring AAA Services](https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/system-security/configuration/guide/b-system-security-cg-asr9000-24xx/configuring-aaa-services.html)（AUTHEN_FAILED、SSHD INFO_FAILURE）
+- [IOS XR Deployment Best Practices for OSPF/IS-IS and BGP](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-xr-software/IOS-XR-Best-Practices/IOSXR-Deployment-BestPractices.html)（BGP ADJCHANGE_DETAIL）
+- [IOS XR Routing Command Reference, BGP (XR 12000 5.1.x)](https://www.cisco.com/c/en/us/td/docs/routers/xr12000/software/xr12k_r5-1/routing/command/reference/b_routing_cr51xxr12k/b_routing_cr51xxr12k_chapter_00.html)（BGP ADJCHANGE Up）
+- [Cisco Expo: IOS XR Troubleshooting (PDF)](https://www.cisco.com/c/dam/global/cs_cz/assets/expo2012/pdf/T_SP5_IOS_XR_Troubleshooting_Jakub_Horn.pdf)（OSPF ADJCHG）
 - [IOS XR Release Notes 清單](https://www.cisco.com/c/en/us/support/ios-nx-os-software/ios-xr-software/products-release-notes-list.tab2.html)
 - [ASR 9000 Interface and Hardware Component Command Reference（error-disable）](https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/interfaces/command/reference/b-interfaces-hardware-component-cr-asr9000/b-interfaces-hardware-component-cr-ask9000_chapter_011.html)

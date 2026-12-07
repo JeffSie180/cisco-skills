@@ -26,7 +26,7 @@ SEVERITY = {0: "emergency", 1: "alert", 2: "critical", 3: "error",
 SYSLOG_RE = re.compile(r"%([A-Z][A-Za-z0-9_]*(?:-[A-Z][A-Za-z0-9_]*)*)-([0-7])-([A-Z0-9_]+)")
 # Cisco Business 250/350, Catalyst 1200/1300: %LINK-W-Down: gi1/0/1  (letter severity, mixed-case mnemonic)
 CBS_RE = re.compile(r"%([A-Z][A-Z0-9_]*)-([FACEWNID])-([A-Za-z][A-Za-z0-9_]*)")
-# shortcut: only I/W/E appear in the CBS CLI guide examples; F/A/C/N/D follow syslog order, verify if seen.
+# Catalyst 1300 Administration Guide (Log Settings): first letter of the severity name, Emergency = F.
 CBS_SEV = {"F": 0, "A": 1, "C": 2, "E": 3, "W": 4, "N": 5, "I": 6, "D": 7}
 
 
@@ -187,6 +187,8 @@ SYSLOG_RULES = [
      ["show storm-control", "show spanning-tree"]),
     (r"DTP", r".*", None, "L2", "issue", "DTP 協商問題", ["show interfaces {if} switchport"]),
     # L3
+    # IOS XR: %ROUTING-OSPF-5-ADJCHG : Process N, Nbr X on <if> in area A from FULL to DOWN, Neighbor Down: <reason>
+    # (Cisco Expo IOS XR Troubleshooting deck on cisco.com).
     # IOS/XE/XR: ADJCHG "from X to FULL"; NX-OS (N9K Routing Messages 10.5(2)F): ADJCHANGE "Nbr X on Y went Z",
     # NBRSTATE "Process X, Nbr Y on Z from A to B, reason"
     (r"OSPF(?:v3|V3)?", r"ADJCHG|ADJCHANGE|NBRSTATE", r"to FULL|went FULL", "L3", "ok", "OSPF adjacency 建立完成 (FULL)", [], "ospf"),
@@ -202,6 +204,8 @@ SYSLOG_RULES = [
     (r"DUAL", r"NBRCHANGE", r"\) is up\b", "L3", "ok", "EIGRP neighbor up", [], "eigrp"),
     (r"DUAL", r"NBRCHANGE", None, "L3", "issue", "EIGRP neighbor down",
      ["show ip eigrp neighbors", "show ip eigrp interfaces"], "eigrp"),
+    # IOS XR: %ROUTING-BGP-5-ADJCHANGE : neighbor X Up (VRF: default) (XR 12000 BGP command reference);
+    # ADJCHANGE_DETAIL : neighbor X Down - <reason> (IOS XR Deployment Best Practices).
     (r"BGP(?:_SESSION)?", r"ADJCHANGE", r"neighbor \S+(?: vpn vrf \S+)? Up\b", "L3", "ok", "BGP session Up", [], "bgp"),
     (r"BGP(?:_SESSION)?", r"ADJCHANGE|NOTIFICATION", None, "L3", "issue",
      "BGP session down 或收到 NOTIFICATION",
@@ -252,10 +256,14 @@ SYSLOG_RULES = [
      ["show aaa servers"]),
     # Cisco Business: %COPY-W-TRAP is logged on a successful copy/write (unverified against a CBS guide)
     (r"COPY", r"TRAP", r"completed successfully", "SYS", "info", "檔案複製完成（例如 write / copy 存檔）", []),
+    (r"SSHD", r"INFO_FAILURE", r"Failed authentication", "L7", "issue", "SSH 登入失敗（帳密錯誤或暴力嘗試）",
+     ["show ssh session details", "show logging | include INFO_FAILURE"]),
     (r"SSHD?", r".*", None, "L7", "issue", "SSH 錯誤", ["show ip ssh", "show line vty 0 4"]),
-    # IOS XR %SECURITY-LOGIN-6-AUTHEN_SUCCESS (Cisco 8000 logging reference); failure mnemonic unverified
+    # IOS XR %SECURITY-LOGIN-6-AUTHEN_SUCCESS (Cisco 8000 logging reference); %SECURITY-LOGIN-4-AUTHEN_FAILED and
+    # %SECURITY-SSHD-4-INFO_FAILURE "Failed authentication attempt by user X" (ASR 9000 System Security CG 24.x, AAA)
     (r"LOGIN", r"AUTHEN_SUCCESS", None, "L7", "ok", "登入成功", []),
-    (r"LOGIN", r"AUTHEN_FAIL", None, "L7", "issue", "登入失敗（unverified mnemonic）", ["show users"]),
+    (r"LOGIN", r"AUTHEN_FAILED", None, "L7", "issue", "登入失敗（帳密錯誤或暴力嘗試）",
+     ["show users", "show aaa user-group", "show logging | include AUTHEN_FAILED"]),
     (r"(?:IP_)?NTP", r"\w*(SYNC_LOSS|UNREACH|UNSYNC)", None, "L7", "issue", "NTP 失去同步或 peer 不可達 (community)",
      ["show ntp associations", "show ntp status"]),
     (r"(?:IP_)?NTP", r".*", None, "L7", "issue", "NTP 同步問題", ["show ntp associations", "show ntp status"]),

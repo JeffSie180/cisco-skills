@@ -12,7 +12,7 @@
 ## Log
 
 - `show logging`（RAM）、`show logging file`（flash，重開機後仍在）。
-- Severity 用**字母**不是數字。原廠 CLI guide 沒有字母對照表；I=informational、W=warning 有範例佐證，其餘依 severity 英文名稱首字母推定：
+- Severity 用**字母**不是數字：取 severity 名稱的首字母，Emergency 例外用 F（Catalyst 1300 Administration Guide，Log Settings）：
 
 | 字母 | F | A | C | E | W | N | I | D |
 |---|---|---|---|---|---|---|---|---|
@@ -42,4 +42,5 @@
 - [Cisco Business 350 CLI Guide: SYSLOG Commands](https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/CLI/cbs-350-cli-/syslog-commands.html)
 - [Cisco Business 350 CLI Guide: Ethernet Configuration Commands](https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/CLI/cbs-350-cli-/ethernet-configuration-commands.html)
 - [Cisco Business 350 CLI Guide: User Interface Commands](https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/CLI/cbs-350-cli-/user-interface-commands.html)
+- [Catalyst 1300 Administration Guide: Administration](https://www.cisco.com/c/en/us/td/docs/switches/campus-lan-switches-access/Catalyst-1200-and-1300-Switches/Administration-Guide/catalyst-1300-admin-guide/administration.html)（Log Settings：字母 severity）
 - [Catalyst 1200/1300 CLI Guide: Syslog Commands](https://www.cisco.com/c/en/us/td/docs/switches/campus-lan-switches-access/Catalyst-1200-and-1300-Switches/cli/C1300-cli/syslog-commands.html)

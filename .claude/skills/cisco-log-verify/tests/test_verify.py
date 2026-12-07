@@ -288,6 +288,47 @@ r = verify.analyze(DOC_RETX)
 assert r["platforms"] == ["Catalyst 9800 WLC (IOS XE)"] and issues(r)[0]["object"] == "c414.a26f.b2f0", verify.render(r)
 assert issues(verify.analyze(DOC_DL_FAIL))[0]["layer"] == "SYS"
 
+# IOS XR and Cisco Business lines from Cisco docs (line-wrapped doc text joined to one line; the OSPF lines come from
+# PDF slide text where "Nbr 10.x" lost its space in extraction, restored here).
+XR_OSPF_EXSTART = ("RP/0/RP1/CPU0:Jan 23 14:16:20.446 : ospf[307]: %ROUTING-OSPF-5-ADJCHG : Process 66, Nbr 10.10.66.227 on "
+                   "GigabitEthernet0/0/0/9.4000 in area 0 from EXSTART to DOWN, Neighbor Down: too many DBD retransmissions")
+XR_OSPF_DEAD = ("RP/0/RP1/CPU0:Jan 23 14:20:00.985 : ospf[307]: %ROUTING-OSPF-5-ADJCHG : Process 66, Nbr 10.10.66.155 on "
+                "GigabitEthernet0/1/0/8 in area 0 from FULL to DOWN, Neighbor Down: dead timer expired")
+XR_OSPF_FULL = ("RP/0/RP1/CPU0:Jan 23 14:21:00.000 : ospf[307]: %ROUTING-OSPF-5-ADJCHG : Process 66, Nbr 10.10.66.155 on "
+                "GigabitEthernet0/1/0/8 in area 0 from LOADING to FULL, Loading Done")
+XR_BGP_UP = ("RP/0/0/CPU0:Jan 28 22:01:36.356 : bgp[1056]: %ROUTING-BGP-5-ADJCHANGE : neighbor 10.10.10.4 Up "
+             "(VRF: default) (AS: 4) WARNING: Graceful Maintenance is Active")
+XR_BGP_MAXPFX = ("%ROUTING-BGP-5-ADJCHANGE_DETAIL : neighbor 10.10.10.10 Down - BGP Notification received, maximum number "
+                 "of prefixes reached (VRF: default; AFI/SAFI: 1/1, 1/128, 2/4, 2/128, 1/133, 2/133) (AS: 65000)")
+XR_LOGIN_FAIL = ("RP/0/RP0/CPU0:Jul 18 14:36:39.789 UTC: exec[65957]: %SECURITY-LOGIN-4-AUTHEN_FAILED : Failed authentication "
+                 "attempt by user lab  from 'console' on 'con0_RP0_CPU0'")
+XR_SSH_FAIL = ("RP/0/RP0/CPU0:Jul 18 14:38:17.596 UTC: SSHD_[66072]: %SECURITY-SSHD-4-INFO_FAILURE : Failed authentication "
+               "attempt by user lab  from '192.168.122.1' on 'vty0")
+# synthetic: same layout as XR_BGP_UP with a Down reason
+XR_BGP_DOWN = "RP/0/0/CPU0:Jan 28 22:00:00.000 : bgp[1056]: %ROUTING-BGP-5-ADJCHANGE : neighbor 10.10.10.4 Down - Hold timer expired (VRF: default) (AS: 4)"
+XR_DOC = [
+    ("xr ospf exstart down", [XR_OSPF_EXSTART], "ISSUES FOUND"),
+    ("xr ospf dead then full", [XR_OSPF_DEAD, XR_OSPF_FULL], "HEALTHY"),
+    ("xr bgp up", [XR_BGP_UP], "HEALTHY"),
+    ("xr bgp down then up", [XR_BGP_DOWN, XR_BGP_UP], "HEALTHY"),
+    ("xr bgp max prefix", [XR_BGP_MAXPFX], "ISSUES FOUND"),
+    ("xr login failed", [XR_LOGIN_FAIL], "ISSUES FOUND"),
+    ("xr ssh failed", [XR_SSH_FAIL], "ISSUES FOUND"),
+]
+for name, lines, want in XR_DOC:
+    got = verify.analyze("\n".join(lines))
+    assert got["verdict"] == want, (name, want, verify.render(got))
+assert issues(verify.analyze(XR_OSPF_EXSTART))[0]["object"] == "10.10.66.227"
+assert "登入失敗" in issues(verify.analyze(XR_LOGIN_FAIL))[0]["cause"]
+assert "SSH 登入失敗" in issues(verify.analyze(XR_SSH_FAIL))[0]["cause"]
+
+# Cisco Business letter severity (Catalyst 1300 Administration Guide): first letter, Emergency = F.
+for letter, sev in zip("FACEWNID", range(8)):
+    r = verify.analyze("01-Jan-2010 05:29:46 :%%TEST-%s-Probe: gi1/0/1" % letter)
+    f = r["findings"][0]
+    assert f["severity"] == sev and f["source"] == "%%TEST-%s-Probe" % letter, (letter, f)
+assert verify.analyze("01-Jan-2010 05:29:46 :%INIT-I-InitCompleted: Initialization task is completed")["verdict"] != "ISSUES FOUND"
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")

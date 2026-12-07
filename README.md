@@ -98,7 +98,7 @@ VERDICT: ISSUES FOUND (12 issue(s))
 - **NX-OS**：`ETHPORT` link / err-disable / port-channel 成員、`ETH_PORT_CHANNEL`、STP（含 vPC peer-link inconsistency）、`L2FM` MAC move、`PLATFORM` 電源/風扇/溫度、`SYSMGR`、vPC（peer-link、keepalive、vPC up/down、consistency、orphan port，皆可配對恢復）、OSPF `ADJCHANGE` / `NBRSTATE`。
 - **無線**：9800 `AP_JOIN_DISJOIN`（依 AP MAC 配對 Joined 恢復；AP 升級造成的 `Disjoined Image Download Success` 不算故障）、`DOT1X` / `SESSION_MGR` FAIL（同一設備 ≥ 10 筆才判異常）；AireOS `CAPWAP` DTLS 錯誤與純文字 join 失敗訊息。
 - **IOS XR**：`PKT_INFRA-LINK` / `LINEPROTO`、`ROUTING-OSPF` / `BGP`、`SECURITY-LOGIN`，可解析 `RP/0/RP0/CPU0:` 前綴。
-- **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7；原廠只有 I / W 範例佐證，其餘依名稱推定）、`gi1/0/1` 介面名稱。
+- **Cisco Business**：字母 severity（`F A C E W N I D` 對應 0–7，依 Catalyst 1300 Administration Guide：取 severity 名稱首字母，Emergency 為 F）、`gi1/0/1` 介面名稱。
 - **平台辨識**：輸出第一行 `PLATFORM:` 依 log 特徵推測 OS。
 - **恢復配對**：同一台設備、同一物件（介面、neighbor、AP、port-channel 成員、vPC peer-keepalive）先 down 後 up，會標成 `[RCVD]`；介面或 port-channel 成員被 admin shutdown 時，line protocol down 與 `PORT_DOWN` 不算故障。支援 syslog server 加上 hostname / IP 前綴的多台設備 log。
 - **Flapping**：同一台設備的同一介面 down ≥ 3 次（各 OS 的 link 事件都算）。
@@ -125,9 +125,11 @@ VERDICT: ISSUES FOUND (12 issue(s))
 
 9800 `AP_JOIN_DISJOIN` 依 IOS XE 17.15 System Message Guide 與 Doc 221705 的原廠 log 範例核對：實際格式為 `AP Name: X Mac: m Session-IP: ... Disjoined <reason>`，並據此補上 AP 升級的例外。
 
+IOS XR 的 `ROUTING-OSPF` / `ROUTING-BGP` / `SECURITY-LOGIN` / `SECURITY-SSHD`，以及 Cisco Business 的字母 severity，也已找到原廠出處；XR 登入失敗的實際 mnemonic 為 `AUTHEN_FAILED`，並補上 SSH 登入失敗規則。
+
 修正項目都已加入 regression test（`tests/fixtures/multi_os_regress/` 與 `RULE_REGRESS`）。
 
-限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣、IOS XR `ROUTING-*` 與 `AUTHEN_FAIL`，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
+限制：部分 mnemonic 只在 Cisco Community 找到佐證（規則表中標註 `(community)`）或未能核對（9800 `AP_JOIN_DISJOIN` 的 `Joined` 字樣，詳見 cisco-log-verify SKILL.md 的限制）；NX-OS 計數器與 IOS XR `show` 欄位未逐欄對照原廠範例；測試資料皆為合成資料，未使用真實設備輸出驗證。
 
 ## 測試
 
@@ -155,6 +157,9 @@ python3 -I .claude/skills/cisco-log-verify/tests/test_verify.py
 - [Troubleshoot Catalyst 9800 AP Join or Disjoin (Doc 218396)](https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/218396-troubleshoot-catalyst-9800-ap-join-or-di.html)
 - [Troubleshoot a Lightweight AP that Fails to Join a WLC (Doc 119286)](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/119286-lap-notjoin-wlc-tshoot.html)
 - [Cisco 8000 Logging Services Command Reference (IOS XR)](https://www.cisco.com/c/en/us/td/docs/iosxr/cisco8000/system-monitoring/b-system-monitoring-cr-cisco8k/logging_services_commands.html)
+- [ASR 9000 System Security Configuration Guide 24.x: Configuring AAA Services](https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/system-security/configuration/guide/b-system-security-cg-asr9000-24xx/configuring-aaa-services.html)（XR 登入失敗 log）
+- [IOS XR Deployment Best Practices for OSPF/IS-IS and BGP](https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-xr-software/IOS-XR-Best-Practices/IOSXR-Deployment-BestPractices.html)（XR BGP log）
+- [Catalyst 1300 Administration Guide: Administration](https://www.cisco.com/c/en/us/td/docs/switches/campus-lan-switches-access/Catalyst-1200-and-1300-Switches/Administration-Guide/catalyst-1300-admin-guide/administration.html)（字母 severity）
 - [Cisco Business 350 CLI Guide: SYSLOG Commands](https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/CLI/cbs-350-cli-/syslog-commands.html)
 - 完整清單見各 SKILL.md 與 `references/*.md`。
 
