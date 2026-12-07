@@ -1026,9 +1026,6 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
 HAS_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}")
 OBFL = re.compile(r"^(\d{2}/\d{2}/\d{4}) \d{2}:\d{2}:\d{2} %")
 SHOW_CLOCK = re.compile(r"^[*.]?(\d{1,2}:\d{2}:\d{2})\.\d+ \S+ [A-Z][a-z]{2} ([A-Z][a-z]{2}) +(\d{1,2}) (\d{4})\s*$")
-# Own heuristic, no Cisco doc: OBFL logs a fault once, so a fault still present can look old. The finding stays in the
-# report with its show environment / diagnostic commands; only the verdict ignores it.
-OBFL_STALE = timedelta(days=30)
 
 
 def detect_platforms(text):
@@ -1126,10 +1123,10 @@ def analyze(text, since=None):
         m = OBFL.match(f["evidence"])
         if m:
             f["cause"] = "OBFL 歷史紀錄（%s，非即時 log）：%s" % (m.group(1), f["cause"])
+            # OBFL logs a fault once, so an old entry may still be a live fault: give the age, keep the verdict.
             when = _obfl_date(f["evidence"])
-            if f["status"] == "issue" and now and when and when < now - OBFL_STALE:
-                f["status"] = "info"
-                f["cause"] += "（早於擷取時間 %d 天以上，不計入判定；自訂門檻、無原廠依據，請用下列指令確認現況是否已排除）" % OBFL_STALE.days
+            if f["status"] == "issue" and now and when and when <= now:
+                f["cause"] += "（距擷取時間 %d 天，請用下列指令確認現況是否已排除）" % (now - when).days
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)
