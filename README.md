@@ -31,7 +31,15 @@
 claude plugin install cisco-skills --marketplace JeffSie180/cisco-skills
 ```
 
-較舊版本先 `claude plugin marketplace add JeffSie180/cisco-skills`，再 `claude plugin install cisco-skills@jeffsie180-cisco-skills`。更新用 `claude plugin update cisco-skills@jeffsie180-cisco-skills`，重新啟動 Claude Code 後生效。以 plugin 安裝時 skill 名稱有前綴，例如 `/cisco-skills:cisco-log-verify`。
+較舊版本先 `claude plugin marketplace add JeffSie180/cisco-skills`，再 `claude plugin install cisco-skills@jeffsie180-cisco-skills`。以 plugin 安裝時 skill 名稱有前綴，例如 `/cisco-skills:cisco-log-verify`。
+
+**更新**：第三方 marketplace 預設不自動更新。要自動更新，在 Claude Code 輸入 `/plugin`，到 **Marketplaces** 分頁選 `jeffsie180-cisco-skills`，打開 auto-update；之後每次啟動 session 會在背景檢查新版，出現 `Plugin updated` 提示時輸入 `/reload-plugins` 立即套用，否則下次啟動生效。手動更新：
+
+```bash
+claude plugin update cisco-skills@jeffsie180-cisco-skills
+```
+
+更新後輸入 `/reload-plugins` 或重新啟動 Claude Code。
 
 **不用 plugin**：在這個 repo 根目錄開啟 Claude Code 會自動載入 `.claude/skills/`；或在 repo 根目錄執行下列指令，symlink 到個人 skills 目錄：
 
