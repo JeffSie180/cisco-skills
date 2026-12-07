@@ -1,0 +1,11 @@
+# Weekly PRs for newer GitHub Actions versions (actions/checkout, anthropics/claude-code-action, ...).
+# verify.py is stdlib-only, so there are no package dependencies to watch.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
