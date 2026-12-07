@@ -106,7 +106,7 @@ python3 .claude/skills/cisco-log-verify/scripts/sanitize.py show_tech.txt -o cle
 - **真實設備輸出**：以 [networktocode/ntc-templates](https://github.com/networktocode/ntc-templates)（Apache-2.0）的 67 份 IOS / NX-OS / IOS XR 輸出與其解析結果比對，up/down 判讀全部一致，漏判的格式已修正。另以 7 份真實 `show tech-support`（C9300、C9400、C9500、9800-CL）修正平台誤判（記憶體位址、CDP 鄰居資訊）、重複計數與多種未收錄訊息。
 - **Plugin eval**：`evals/` 檢查 skill 是否在對的情境觸發、回答是否遵守 SKILL.md 規則，並與沒裝 plugin 的結果比較。
 
-限制：NTP `SYNC_LOSS` 與 9800 `Joined` 字樣只有 Cisco Community 佐證；9800 只以一份 9800-CL show tech 驗證，NX-OS、AireOS、Cisco Business 尚未以真實 show tech 驗證；MDS / FCoE（`fc`、`vfc`）介面不解析。
+限制：NTP `SYNC_LOSS` 與 9800 `Joined` 字樣只有 Cisco Community 佐證；9800 只以一份 9800-CL show tech 驗證，NX-OS、AireOS、Cisco Business 尚未以真實 show tech 驗證；9800 `CLIENT_DOT11_ERROR` 找不到出處，維持 UNKNOWN；MDS / FCoE（`fc`、`vfc`）介面不解析。
 
 ## 測試
 
