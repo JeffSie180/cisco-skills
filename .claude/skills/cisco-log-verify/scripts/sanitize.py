@@ -64,6 +64,16 @@ SECRET = re.compile(r"(?i)((?<![\w-])(?:password|secret|key-string|pre-shared-ke
                     r"|(?<![\w-])auth(?=\s+(?:md5|sha)))(?![\w-])\s+\S.*")
 # banner motd ^C ... ^C (IOS shows the delimiter as ^C) or #...# (NX-OS): free text with names, phone numbers.
 BANNER = re.compile(r"^(\s*banner\s+(?:motd|login|exec|incoming|prompt-timeout|slip-ppp)\s+)(\^C|\S)(.*)$", re.I)
+PROMPTISH = re.compile(r"^[\w.-]+(?:\([\w-]*\))?[#>]")
+
+
+def banner_end(line, delim):
+    """Closing line of a multi-line banner: ends with the delimiter and is not a syslog line or CLI prompt
+    (a "%" or "#" delimiter must not close on "%LINK-3-UPDOWN ..." or "sw1#")."""
+    body = line.rstrip()
+    if delim == "^C":
+        return "^C" in body
+    return body.endswith(delim) and not verify.match_tag(body) and not (body != delim and PROMPTISH.match(body))
 CERT_HEX = re.compile(r"^\s*[0-9A-Fa-f]{8}(?:\s+[0-9A-Fa-f]{2,8})*\s*$")
 # A trailing/leading ":" is allowed when it is punctuation ("aa:bb:cc:dd:ee:ff: Join ..."), not another hex group.
 MAC = re.compile(r"(?<![\w.-])(?<![0-9A-Fa-f]:)(?:[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}|[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}"
@@ -247,7 +257,7 @@ def sanitize(text):
         body = line.rstrip("\r\n")
         end = line[len(body):]
         if banner:  # drop banner text up to the closing delimiter
-            if banner in body:
+            if banner_end(body, banner):
                 out.append(banner + end)
                 banner = None
             continue
@@ -255,7 +265,7 @@ def sanitize(text):
         if m:
             secrets += 1
             # one-line banner, or no closing delimiter within 200 lines (cut capture): only this line's text goes
-            if m.group(2) in m.group(3) or not any(m.group(2) in l for l in lines[i + 1:i + 201]):
+            if m.group(2) in m.group(3) or not any(banner_end(l, m.group(2)) for l in lines[i + 1:i + 201]):
                 out.append(m.group(1) + m.group(2) + "<removed>" + m.group(2) + end)
             else:
                 out.append(m.group(1) + m.group(2) + end)
