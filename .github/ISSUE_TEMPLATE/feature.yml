@@ -1,0 +1,44 @@
+name: 新指令 / 平台支援請求
+description: 希望 verify.py 或 skill 支援新的 show 指令、syslog 訊息或平台
+title: "[feature] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > 範例輸出請先去識別化：移除 IP、hostname、MAC、username、password 等資訊（若 repo 有提供 `scripts/sanitize.py`，可先用它處理）。
+  - type: input
+    id: platform
+    attributes:
+      label: 平台 / OS 與版本
+      description: 例如 Catalyst 9500 / IOS XE 17.9.5、Nexus 9300 / NX-OS 10.4(3)
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: 指令或 syslog mnemonic
+      description: 例如 `show ip eigrp neighbors`、`%DOT1X-5-FAIL`
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: 範例輸出（已去識別化）
+      description: 最好同時提供正常與異常的範例。
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的判讀
+      description: 哪些情況應判 `[FAIL]` / `[INFO]`、屬於哪一層、建議的下一步 read-only 指令。
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: 依據來源
+      description: Cisco 原廠文件連結；只有 Cisco Community 佐證時請註明 `(community)`。

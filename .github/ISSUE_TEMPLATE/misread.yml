@@ -1,0 +1,61 @@
+name: 判讀錯誤回報
+description: verify.py 或 skill 對 syslog / show 輸出的判讀有誤（誤判、漏判、severity 錯誤、平台辨識錯誤）
+title: "[misread] "
+labels: [misread]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **貼上任何輸出前請先去識別化**：移除或替換 IP、hostname、MAC、username、password / secret / SNMP community、序號與客戶名稱。
+        > 若 repo 有提供 `scripts/sanitize.py`，可先用它處理；替換時請保持格式（例如 IP 換成 `192.0.2.x`、MAC 換成 `0000.5e00.53xx`），否則 parser 行為可能不同。
+        > Issue 是公開的，送出後即使再編輯，舊版內容仍可能被看到。
+  - type: input
+    id: platform
+    attributes:
+      label: 平台 / OS 與版本
+      description: 例如 Catalyst 9300 / IOS XE 17.12.4、Nexus 93180YC-FX / NX-OS 10.3(5)、9800-CL / 17.15.1
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: 指令或 syslog 種類
+      description: 例如 `show interfaces status`、`show logging`、`%LINK-3-UPDOWN`、`show tech-support`
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: 輸入內容（已去識別化）
+      description: 只貼與問題相關的幾行即可。再次提醒：IP、hostname、MAC、username、password 都要先移除。
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: verify.py 實際輸出
+      description: 執行 `python3 .claude/skills/cisco-log-verify/scripts/verify.py <file>` 的結果（文字或 `--json` 皆可）；若是透過 skill 對話，貼上 Claude 的判讀。
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果與理由
+      description: 應該判成什麼（`[FAIL]` / `[ OK ]` / `[RCVD]` / `[INFO]`、哪一層、哪個平台），以及為什麼。
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: 依據來源
+      description: Cisco 原廠文件連結（System Message Guide、Command Reference、TechNote 等）；只有 Cisco Community 佐證時請註明 `(community)` 並附連結。
+  - type: checkboxes
+    id: sanitized
+    attributes:
+      label: 確認
+      options:
+        - label: 我已移除 IP、hostname、MAC、username、password 等可識別資訊
+          required: true
