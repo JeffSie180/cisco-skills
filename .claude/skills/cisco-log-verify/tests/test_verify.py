@@ -1,5 +1,6 @@
 """Self-test for verify.py. Run: python3 -I tests/test_verify.py (from the skill folder or anywhere)."""
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -604,6 +605,11 @@ r = verify.analyze("\n".join([ob % "03/01/2024", ob % "11/30/2026"]))  # no show
 assert "距擷取時間 1004 天" in r["findings"][0]["cause"] and "距擷取時間 0 天" in r["findings"][1]["cause"], verify.render(r)
 r = verify.analyze(ob % "13/45/2026")  # bad date: no crash, no age
 assert r["issue_count"] == 1 and "距擷取時間" not in r["findings"][0]["cause"], verify.render(r)
+# Every "next" command shown to users is read-only: no debug / config / clear / reload / shutdown.
+bad = [c for r in verify.SYSLOG_RULES for c in r[6]
+       if re.match(r"(debug|config|conf|clear|reload|shutdown|no |test )", c)]
+assert not bad, bad
+
 # Text report: OBFL goes in its own section after the layers; a live issue still sets the lowest layer.
 link = "Dec  7 03:00:00.000: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down"
 out = verify.render(verify.analyze("\n".join([ob % "03/01/2024", link])))

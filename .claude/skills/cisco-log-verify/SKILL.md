@@ -16,7 +16,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    | IOS / IOS XE | `terminal length 0`、`show logging`、`show interfaces`、`show ip interface brief`、`show interfaces status`、`show ip ospf neighbor`、`show ip bgp summary`、`show aaa servers` |
    | NX-OS | `terminal length 0`、`show logging logfile`、`show interface`、`show interface counters errors`、`show interface brief`、`show interface status err-disabled`、`show ip interface brief vrf all`、`show vpc brief` |
    | 9800 WLC | `terminal length 0`、`show logging`、`show logging \| include AP Event:` |
-   | AireOS WLC | `config paging disable`、`show msglog`、`show traplog` |
+   | AireOS WLC | `config paging disable`（只影響目前 session）、`show msglog`、`show traplog` |
    | IOS XR | `terminal length 0`、`show logging`、`show ipv4 interface brief`、`show ipv6 interface brief` |
    | Cisco Business | `terminal datadump`、`show logging`、`show logging file` |
    **客戶設備的 log 先去識別化再貼**：使用者要貼客戶的 log / `show tech-support` 時，先建議他在自己的電腦上執行 [scripts/sanitize.py](scripts/sanitize.py)，貼上輸出結果，不要貼原檔：

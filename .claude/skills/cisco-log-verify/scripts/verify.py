@@ -259,7 +259,7 @@ SYSLOG_RULES = [
       "show logging profile wireless filter mac <ap-mac>"], "ap"),
     (r"CAPWAP|LWAPP", r"DTLS_CLOSED_ERR", None, "L4", "issue",
      "AP DTLS 連線關閉（原因見訊息尾端，如 Regulatory Domain Mismatch、憑證/時間錯誤）",
-     ["show msglog", "debug capwap events enable", "show time"], "ap"),
+     ["show msglog", "show ap join stats summary all", "show time"], "ap"),
     (r"CAPWAP|LWAPP", r"ERRORLOG", r"Go join a capwap controller", "L4", "info", "AP 開始尋找 WLC（例行訊息）", []),
     (r"CAPWAP|LWAPP", r"EVENTLOG|DHCP_OPTION_43|SENDJOIN", None, "L4", "info", "AP CAPWAP discovery/join 過程訊息", []),
     # 9800 messages below: Cisco Community only (wireless m-p/4977630, td-p/5133126); seen on a real 9800-CL.
@@ -390,7 +390,7 @@ TEXT_RULES = [(re.compile(r[0]), r[1], r[2], r[3], r[4] if len(r) > 4 else "issu
     (r"Regulatory Domain Mismatch", "L1", "AP regulatory domain 與 WLC country 不符，AP 無法 join", ["show ap summary"]),
     (r"AP Authorization failure", "L7", "AP 不在 authorization list（AP auth-list / AAA AP policy）", ["show auth-list"]),
     (r"Did not receive the Join response", "L4", "AP 送出 Join Request 未收到回應：檢查 UDP 5246/5247 與路徑",
-     ["show ap summary", "debug capwap events enable"]),
+     ["show ap summary", "show ap join stats summary all"]),
     (r"Peer certificate verification failed|Certificate verified failed|does not include valid certificate", "L7",
      "AP/WLC 憑證驗證失敗：檢查時間、憑證效期與 MIC/SSC", ["show time"]),
     (r"Bad certificate", "L7", "DTLS 憑證驗證失敗：檢查 WLC 時間與 AP/WLC 憑證效期", ["show time"]),
