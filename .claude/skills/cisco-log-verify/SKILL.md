@@ -1,6 +1,6 @@
 ---
 name: cisco-log-verify
-description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與 `show` 輸出，支援 IOS、IOS XE、NX-OS（含 vPC）、Catalyst 9800 / AireOS WLC、IOS XR、Cisco Business / Catalyst 1200/1300，自動辨識平台、依 OSI 層分類、判讀 severity、標出異常與下一步指令，並給出 HEALTHY / ISSUES FOUND 判定。Use when the user pastes Cisco `show logging`, `show logging logfile`, `show msglog`, syslog lines, `show interfaces`, `show ip interface brief`, `show vpc brief`, `show ip ospf neighbor`, `show ip bgp summary`, `show interfaces status`, `show aaa servers` output, AP join / CAPWAP / 802.1X logs, or asks to 驗證 log、檢查狀態、修復後確認、判讀 error log. Pairs with the cisco-troubleshoot skill.
+description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與 `show` 輸出，支援 IOS、IOS XE、NX-OS（含 vPC）、Catalyst 9800 / AireOS WLC、IOS XR、Cisco Business / Catalyst 1200/1300，自動辨識平台、依 OSI 層分類、判讀 severity、標出異常與下一步指令，並給出 HEALTHY / ISSUES FOUND 判定。Use when the user pastes Cisco `show logging`, `show logging logfile`, `show msglog`, syslog lines, `show interfaces`, `show ip interface brief`, `show vpc brief`, `show ip ospf neighbor`, `show ip bgp summary`, `show interfaces status`, `show aaa servers` output, AP join / CAPWAP / 802.1X logs, or asks to 驗證 log、檢查狀態、修復後確認、判讀 error log. Also use before the user shares a customer's Cisco log or `show tech-support`, or asks whether it is safe to paste one or how to 去識別化 / 遮蔽 IP、hostname、community（includes `sanitize.py`）. Pairs with the cisco-troubleshoot skill.
 ---
 
 # Cisco Log / 狀態驗證
