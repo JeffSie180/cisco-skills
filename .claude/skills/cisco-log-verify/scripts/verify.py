@@ -1157,41 +1157,50 @@ LAYER_NAME = {"L1": "L1 Physical", "L1/QoS": "L1 Physical / QoS", "L2": "L2 Data
               "L4": "L4 Transport", "L7": "L5-L7 Application", "SYS": "System (cross-layer)", "UNKNOWN": "Unclassified"}
 
 
+def _render_groups(out, gs):
+    gs = sorted(gs, key=lambda fs: (STATUS_RANK[fs[0]["status"]], -len(fs)))
+    for fs in gs[:MAX_GROUPS]:
+        f = fs[0]
+        sev = " sev=%d(%s)" % (f["severity"], SEVERITY[f["severity"]]) if f["severity"] is not None else ""
+        mark = {"issue": "[FAIL]", "ok": "[ OK ]", "recovered": "[RCVD]", "info": "[INFO]"}[f["status"]]
+        where = " ".join(x for x in (f["host"], f["object"]) if x)
+        count = " (x%d)" % len(fs) if len(fs) > 1 else ""
+        out.append("%s %s %s%s — %s%s" % (mark, f["source"], where, sev, f["cause"], count))
+        if len(fs) == 1:
+            out.append("       evidence: %s" % f["evidence"][:200])
+        else:
+            out.append("       first: %s" % f["evidence"][:200])
+            out.append("       last:  %s" % fs[-1]["evidence"][:200])
+        for c in f["next"]:
+            out.append("       next: %s" % c)
+    if len(gs) > MAX_GROUPS:
+        rest = gs[MAX_GROUPS:]
+        out.append("... 另有 %d 組（%d 筆）未列出，完整清單請用 --json" % (len(rest), sum(map(len, rest))))
+    out.append("")
+
+
 def render(result):
     out = ["PLATFORM: %s" % (", ".join(result["platforms"]) or "unknown"), ""]
-    by_layer = {}
+    by_layer, history = {}, []
     for fs in group(result["findings"]).values():
-        by_layer.setdefault(fs[0]["layer"], []).append(fs)
+        # OBFL entries go in their own section so old faults are not read as current; verdict is unchanged
+        (history if OBFL.match(fs[0]["evidence"]) else by_layer.setdefault(fs[0]["layer"], [])).append(fs)
     lowest = next((lay for lay in LAYER_ORDER if lay != "UNKNOWN" and any(
         fs[0]["status"] == "issue" for fs in by_layer.get(lay, []))), None)
     for lay in LAYER_ORDER:
-        gs = sorted(by_layer.get(lay, []), key=lambda fs: (STATUS_RANK[fs[0]["status"]], -len(fs)))
-        if not gs:
-            continue
-        out.append("## %s" % LAYER_NAME[lay])
-        for fs in gs[:MAX_GROUPS]:
-            f = fs[0]
-            sev = " sev=%d(%s)" % (f["severity"], SEVERITY[f["severity"]]) if f["severity"] is not None else ""
-            mark = {"issue": "[FAIL]", "ok": "[ OK ]", "recovered": "[RCVD]", "info": "[INFO]"}[f["status"]]
-            where = " ".join(x for x in (f["host"], f["object"]) if x)
-            count = " (x%d)" % len(fs) if len(fs) > 1 else ""
-            out.append("%s %s %s%s — %s%s" % (mark, f["source"], where, sev, f["cause"], count))
-            if len(fs) == 1:
-                out.append("       evidence: %s" % f["evidence"][:200])
-            else:
-                out.append("       first: %s" % f["evidence"][:200])
-                out.append("       last:  %s" % fs[-1]["evidence"][:200])
-            for c in f["next"]:
-                out.append("       next: %s" % c)
-        if len(gs) > MAX_GROUPS:
-            rest = gs[MAX_GROUPS:]
-            out.append("... 另有 %d 組（%d 筆）未列出，完整清單請用 --json" % (len(rest), sum(map(len, rest))))
-        out.append("")
+        if by_layer.get(lay):
+            out.append("## %s" % LAYER_NAME[lay])
+            _render_groups(out, by_layer[lay])
+    if history:
+        out.append("## OBFL 歷史紀錄（show logging onboard，非即時 log）")
+        _render_groups(out, history)
     if "since_skipped" in result:
         out.append("--since: 略過 %d 行較舊的 syslog" % result["since_skipped"])
     out.append("VERDICT: %s (%d issue(s))" % (result["verdict"], result["issue_count"]))
     if lowest:
         out.append("建議從最低的異常層開始處理：%s" % LAYER_NAME[lowest])
+    elif any(fs[0]["status"] == "issue" for fs in history):
+        out.append("異常只出現在 OBFL 歷史紀錄：先用 next 指令確認是否仍存在")
     return "\n".join(out)
 
 
