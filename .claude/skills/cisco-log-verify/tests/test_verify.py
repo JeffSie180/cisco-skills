@@ -604,6 +604,13 @@ r = verify.analyze("\n".join([ob % "03/01/2024", ob % "11/30/2026"]))  # no show
 assert "距擷取時間 1004 天" in r["findings"][0]["cause"] and "距擷取時間 0 天" in r["findings"][1]["cause"], verify.render(r)
 r = verify.analyze(ob % "13/45/2026")  # bad date: no crash, no age
 assert r["issue_count"] == 1 and "距擷取時間" not in r["findings"][0]["cause"], verify.render(r)
+# Text report: OBFL goes in its own section after the layers; a live issue still sets the lowest layer.
+link = "Dec  7 03:00:00.000: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down"
+out = verify.render(verify.analyze("\n".join([ob % "03/01/2024", link])))
+assert out.index("## L1 Physical") < out.index("## OBFL 歷史紀錄") < out.index("VERDICT"), out
+assert "DIAGNOSTICS" not in out[:out.index("## OBFL")] and "最低的異常層開始處理：L1 Physical" in out, out
+out = verify.render(verify.analyze(ob % "03/01/2024"))
+assert "VERDICT: ISSUES FOUND" in out and "異常只出現在 OBFL 歷史紀錄" in out and "最低的異常層" not in out, out
 
 # C9300 show tech: a memory-map hex address contains "C9800" and must not flag a 9800 WLC; a real model still does.
 r = verify.analyze("Cisco IOS XE Software, Version 17.09.05\n"
