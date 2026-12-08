@@ -1126,7 +1126,7 @@ def analyze(text, since=None):
             # OBFL logs a fault once, so an old entry may still be a live fault: give the age, keep the verdict.
             when = _obfl_date(f["evidence"])
             if f["status"] == "issue" and now and when and when <= now:
-                f["cause"] += "（距擷取時間 %d 天，請用下列指令確認現況是否已排除）" % (now - when).days
+                f["cause"] += "（距擷取時間 %d 天的歷史紀錄，本身不代表目前故障；用下列指令確認現況）" % (now - when).days
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
     findings += parse_show(lines)

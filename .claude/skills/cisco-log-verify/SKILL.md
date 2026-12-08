@@ -42,7 +42,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    - `text-match`：AireOS 沒有 `%` tag 的純文字訊息（如 `Regulatory Domain Mismatch`、`AP Authorization failure`）。
    - `Unclassified`：未收錄的 mnemonic。到該版本的 System Message Guide 查 Explanation 與 Recommended Action，並把結果告訴使用者；若常見，建議新增規則到 `SYSLOG_RULES`。
    - Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
-4. **回報**：依 script 的「建議從最低的異常層開始處理」排序，交給 `cisco-troubleshoot` 的逐層流程深入。上層症狀常由下層引起（例如 OSPF down 由 L1 flapping 造成），報告時要指出這種因果。
+4. **回報**：開頭先寫出設備型號與 OS 版本（取自 `show version` / `show inventory`，沒有就寫 script 的 PLATFORM），再依 script 的「建議從最低的異常層開始處理」排序，交給 `cisco-troubleshoot` 的逐層流程深入。上層症狀常由下層引起（例如 OSPF down 由 L1 flapping 造成），報告時要指出這種因果。建議的下一步只用 read-only 指令（`show`）；`test cable-diagnostics tdr` 這類會讓 link 中斷的測試不要列入。
 5. **修復後驗證**：請使用者先存一份目前的輸出作為基準，並說明 `clear counters` 會清掉所有計數器、經使用者同意後才執行（與 cisco-troubleshoot 的安全規則一致）；等待一段時間後，重新貼同一組輸出，再跑一次 script。只有判定為 **HEALTHY** 且原本的 `[FAIL]` 項目都變成 `[ OK ]` / `[RCVD]` 才算修復完成。計數器類（CRC、runts）要確認是「不再增加」，不是只看一次的數字。
 
 ## 限制
@@ -61,7 +61,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 不支援：Meraki MS、ACI mode Nexus。
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。IOS XE 的 `CRYPTO_ENGINE-4-CSDL_COMPLIANCE_RSA_WEAK_KEYS`（RSA key 不符安全規範）與 `IOSXE-3-PLATFORM ... Stealthwatch Cloud is not initialized`（未設定 SWC 時被輪詢）也屬此類，判 `[INFO]`。
-- `show tech-support`：平台只依設備自己的 `show version` / `show inventory` 判斷，`show cdp neighbors detail` 中鄰居的版本字串不算；OBFL（`show logging onboard`，`MM/DD/YYYY` 開頭）的紀錄會標「OBFL 歷史紀錄」，可能是數年前的事件，`IOSXE-2-*_INSERTED/REMOVED` 判 `[INFO]`、`DIAGNOSTICS_FAILED` / `PS_FAULT` 判 `[FAIL]`（無原廠 mnemonic 文件）；OBFL `[FAIL]` 的說明會標出距擷取時間（`show clock`，沒有時用最新一筆 OBFL）幾天，文字報告把 OBFL 另列在各層之後的「OBFL 歷史紀錄」一節，「最低異常層」只看即時 log。舊紀錄仍計入判定：OBFL 只在故障發生時記一筆，舊紀錄不代表已排除，請使用者用 `show environment all`、`show diagnostic result switch all` 確認現況。`PKI-3-CRL_FETCH_FAIL` 等 CRL / trustpool 下載失敗判 `[INFO]`（FN72298、CSCvz79364）。
+- `show tech-support`：平台只依設備自己的 `show version` / `show inventory` 判斷，`show cdp neighbors detail` 中鄰居的版本字串不算；OBFL（`show logging onboard`，`MM/DD/YYYY` 開頭）的紀錄會標「OBFL 歷史紀錄」，可能是數年前的事件，`IOSXE-2-*_INSERTED/REMOVED` 判 `[INFO]`、`DIAGNOSTICS_FAILED` / `PS_FAULT` 判 `[FAIL]`（無原廠 mnemonic 文件）；OBFL `[FAIL]` 的說明會標出距擷取時間（`show clock`，沒有時用最新一筆 OBFL）幾天，文字報告把 OBFL 另列在各層之後的「OBFL 歷史紀錄」一節，「最低異常層」只看即時 log。回報時把它當成歷史紀錄（寫出日期與天數），不要說成目前的故障；判定仍計入，只是因為 OBFL 沒有「已恢復」的紀錄，請使用者用 `show environment all`、`show diagnostic result switch all` 確認現況。`PKI-3-CRL_FETCH_FAIL` 等 CRL / trustpool 下載失敗判 `[INFO]`（FN72298、CSCvz79364）。
 - 9800 client exclusion（`CLIENT_EXCLUSION_SERVER` / `CLIENT_ORCH_LOG ADD_TO_EXCLUSIONLIST_REASON`，含 Wrong PSK、IP theft）判 `[FAIL]`、`CLIENT_ADDED_TO_RUN_STATE` 判 `[INFO]`、`CLOUDM_ONBOARDING` 失敗與成功配對，依 IOS XE 17.18 System Message Guide 與 Doc 218395；`MSGDEVICENOTREG` 依 Doc 221756，`STACKMGR KA_MISSED` 依 Doc 220277。`DTLS REPLAY_ERROR_DTLS` 依 CSCwc67885 判 `[INFO]`；`DOT11_LOG CLIENT_DOT11_ERROR` 找不到出處，維持 UNKNOWN。
 - 9800 的 `SWPORT-4-MAC_CONFLICT`、PMK propagation failed、AP crash、`AAA-3-BADSERVERTYPEERROR` 只有 Cisco Community 佐證（標 `(community)`）；`AP_MSG_THRESHOLD`、`WLC_CONFIG_CHECKER_WARNING` 依真實 9800-CL 輸出的字樣判讀，未找到原廠文件。
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
