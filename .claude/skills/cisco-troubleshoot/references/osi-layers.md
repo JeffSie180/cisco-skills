@@ -2,6 +2,15 @@
 
 **這是 IOS / IOS XE 的基準版本**。其他 OS 先看差異檔：[nxos.md](nxos.md)、[wireless.md](wireless.md)（9800 / AireOS）、[iosxr.md](iosxr.md)、[cbs.md](cbs.md)。傳統 IOS 15.2E（如 Catalyst 2960-X）指令大致相同；2960-X 軟體維護已於 2023-10-31 結束，不再有 bug fix，security fix 與支援到 2027-10-31。
 
+**目錄**
+
+- [L1 Physical](#l1-physical)
+- [L2 Data Link](#l2-data-link)
+- [L3 Network](#l3-network)
+- [L4 Transport](#l4-transport)
+- [L5–L7 Session / Presentation / Application](#l5l7-session--presentation--application)
+- [系統層](#系統層跨層不屬-osi-但常是-root-cause)：stack、CPU、記憶體、重開機、環境
+
 每層格式：**症狀 → 指令 → 異常判讀 → 處置（需確認）**。處置欄的設定變更一律先給使用者確認。
 
 ---

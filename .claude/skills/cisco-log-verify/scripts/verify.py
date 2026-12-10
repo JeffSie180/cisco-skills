@@ -106,8 +106,8 @@ SYSLOG_RULES = [
     (r"PLATFORM", r"PS_OK|PS_FANOK|FAN_OK|FANMOD_FAN_OK|MOD_TEMP\w*OK|PS_RED_MODE_RESTORED", None, "L1", "ok",
      "電源 / 風扇 / 溫度恢復正常", []),
     (r"PLATFORM", r"PS_FOUND|FAN_DETECT|PS_STATUS|FAN_STATUS", None, "L1", "info", "電源 / 風扇偵測或狀態訊息", []),
-    # IOS XE smand resource watch, e.g. "flash: value 86% exceeds warning level 70%" (Cisco Community, 3850 thread)
-    (r"PLATFORM", r"ELEMENT_WARNING", None, "SYS", "issue", "系統資源（flash / memory / CPU）超過警告門檻 (community)",
+    # IOS XE smand resource watch, e.g. "flash: value 86% exceeds warning level 70%" (IOS XE 26.1.x SMG)
+    (r"PLATFORM", r"ELEMENT_WARNING", None, "SYS", "issue", "系統資源（flash / memory / CPU）超過警告門檻",
      ["dir flash:", "show platform resources"]),
     (r"PLATFORM", r"PS_|FAN|FAIL_REMOVED|MOD_TEMP", None, "L1", "issue", "環境告警：電源、風扇或溫度",
      ["show environment", "show module"]),
@@ -273,6 +273,10 @@ SYSLOG_RULES = [
      ["show wireless client mac-address <mac> detail", "show mac address-table address <mac>"]),
     # 9800 client / licensing / HA / cloud: IOS XE 17.18 System Message Guide (CLIENT_EXCLUSION_SERVER, CLIENT_ORCH_LOG,
     # CLOUDM_ONBOARDING_DRAGONFLY); Doc 218395 (exclusion commands), Doc 221756 (MSGDEVICENOTREG), Doc 220277 (HA SSO).
+    # IOS XE 26.1.x System Message Guide: same event, own mnemonic ("legit ifid ..., current ifid ...").
+    (r"CLIENT_ORCH_LOG", r"ADD_TO_EXCLUSIONLIST_MAC_THEFT_REASON", None, "L2", "issue",
+     "Client 因 MAC theft 被排除：同一 MAC 出現在另一個介面",
+     ["show wireless exclusionlist", "show wireless device-tracking database mac"]),
     (r"CLIENT_EXCLUSION_SERVER|CLIENT_ORCH_LOG", r"ADD_TO_EXCLUSIONLIST_REASON", r"theft", "L2", "issue",
      "Client 因 IP / MAC theft 被排除：另一台設備使用相同 IP 或 MAC",
      ["show wireless exclusionlist", "show wireless device-tracking database ip <ip>"]),
@@ -287,6 +291,11 @@ SYSLOG_RULES = [
      "9800-CL 未註冊：寬限期後只允許 50 台 AP，需完成 Smart Licensing 註冊", ["show license summary"]),
     (r"STACKMGR", r"KA_MISSED", None, "SYS", "issue", "HA SSO / stack keepalive 遺失：檢查 RP / RMI 鏈路",
      ["show chassis", "show redundancy", "show chassis rmi"]),
+    # Severity 6 in the IOS XE 26.1.x System Message Guide, but a lost member is a fault; READY pairs as recovery.
+    (r"STACKMGR|NODE_HDLR", r"(?:CHASSIS|SWITCH)_REMOVED", None, "SYS", "issue",
+     "Stack member / chassis 離開（含 keepalive failure）：確認是否刻意，檢查 stack cable、電源與 RP / RMI 鏈路",
+     ["show switch", "show chassis", "show redundancy"], "stackmember"),
+    (r"STACKMGR|NODE_HDLR", r"(?:CHASSIS|SWITCH)_READY", None, "SYS", "ok", "Stack member / chassis 已 ready", [], "stackmember"),
     # Doc 222539 (ASR punt policer): drops of punted packets, routine unless they keep growing; no 9800 doc found.
     (r"PUNT_INJECT", r"DROP_PUNT_CAUSE", None, "L3", "info",
      "送往 CPU 的封包被 punt policer 丟棄（例如 subnet broadcast）：單筆通常無影響，持續增加再查來源", []),
@@ -295,8 +304,11 @@ SYSLOG_RULES = [
     (r"DTLS", r"REPLAY_ERROR_DTLS", None, "L4", "info",
      "DTLS anti-replay 丟棄重複或過舊 sequence 的封包：零星出現通常無影響（CSCwc67885）；同一來源大量出現或伴隨 AP disjoin / mobility down 再查",
      ["show ap summary", "show wireless mobility summary"]),
-    (r"CW_LIC", r"AP_AIR_STATE", None, "SYS", "info", "AP 授權狀態變更為 AIR（例行，未找到原廠文件）", []),
-    # Seen on a real 9800-CL show tech; no Cisco doc found for the wording.
+    (r"CW_LIC", r"AP_AIR_STATE", None, "SYS", "info", "AP 授權狀態變更為 AIR（例行）", []),
+    (r"CW_LIC", r"ENFORCED_AP", None, "SYS", "issue", "AP 因授權強制執行而關閉 radio：授權數量不足",
+     ["show license summary", "show license usage"]),
+    # Mnemonics and severity: IOS XE 26.1.x System Message Guide, which only gives "Warning : [chars]" and
+    # "config check: [chars]"; the wording below is from a real 9800-CL show tech.
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", r"turning off client throttling", "L4", "ok",
      "AP CAPWAP 訊息佇列恢復，解除 client throttling", [], "apq"),
     (r"CAPWAPAC_SMGR_TRACE_MESSAGE", r"AP_MSG_THRESHOLD", None, "L4", "issue",
@@ -309,6 +321,10 @@ SYSLOG_RULES = [
      "AP / CAPWAP 異常", ["show ap summary", "show msglog"], "ap"),
     (r"SESSION_MGR", r"FAIL", r"ACL Failure", "L7", "issue", "下載 ACL (dACL) 套用失敗：檢查 RADIUS 回傳的 ACL 與設備設定",
      ["show access-session", "show ip access-lists"]),
+    # IOS XE 26.1.x System Message Guide: severity 5, but the port has been error-disabled.
+    (r"SESSION_MGR", r"SECURITY_VIOLATION", None, "L2", "issue",
+     "802.1X / MAB security violation：介面出現超過 host mode 允許的 MAC，port 已 error-disabled",
+     ["show interfaces status err-disabled", "show access-session interface {if} details"]),
     (r"DOT1X|SESSION_MGR|MAB", r"FAIL", None, "L7", "info",
      "單一 client 認證/授權失敗（大量出現才判為異常，見 client-auth 統計）",
      ["show access-session", "show logging profile wireless filter mac <client-mac>"]),
@@ -317,7 +333,9 @@ SYSLOG_RULES = [
      ["show login failures", "show users"]),
     (r"SEC_LOGIN", r"LOGIN_SUCCESS", None, "L7", "ok", "登入成功", []),
     (r"DMI", r"AUTH_PASSED", None, "L7", "ok", "NETCONF / RESTCONF 管理登入成功", []),
-    (r"(RADIUS|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
+    # RADIUS_AUDIT_MESSAGE: severity 6 copies of the RADIUS messages (IOS XE 26.1.x System Message Guide).
+    (r"RADIUS_AUDIT_MESSAGE", r"RADIUS_DEAD|ALLDEADSERVER", None, "L7", "issue", "RADIUS server 無回應", ["show aaa servers"]),
+    (r"(RADIUS|RADIUS_AUDIT_MESSAGE|TACACS|AAA)", r"\w*ALIVE", None, "L7", "ok", "AAA server 恢復可達", []),
     # Cisco Community security KB ta-p/3124096: accounting is on but no server of that type is defined/reachable.
     (r"AAA", r"BADSERVERTYPEERROR", None, "L7", "issue",
      "AAA accounting 指向的 TACACS+/RADIUS server 未設定或不可達 (community)",
@@ -464,6 +482,9 @@ def _object(pair, msg, iface):
     if pair in ("vpc", "peervpc", "vpcintf"):
         vm = re.search(r"\bvPC (\d+)", msg, re.I)
         return "vPC " + vm.group(1) if vm else ""
+    if pair == "stackmember":  # "Chassis 1 R0/0: stack_mgr: Chassis 2 has been removed": the last number, not the logger
+        sm = re.search(r"(\d+) (?:has been|is ready)", msg)
+        return "chassis " + sm.group(1) if sm else ""
     if pair == "ntppeer":
         pm = re.search(r"Peer ([0-9A-Fa-f.:]+[0-9A-Fa-f])", msg)
         return pm.group(1) if pm else "ntp"

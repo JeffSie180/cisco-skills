@@ -21,12 +21,12 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    | Cisco Business | `terminal datadump`、`show logging`、`show logging file` |
    **客戶設備的 log 先去識別化再貼**：使用者要貼客戶的 log / `show tech-support` 時，先建議他在自己的電腦上執行 [scripts/sanitize.py](scripts/sanitize.py)，貼上輸出結果，不要貼原檔：
    ```bash
-   python3 -I <skill-dir>/scripts/sanitize.py show_tech.txt -o clean.txt --map map.json
+   python3 -I "${CLAUDE_SKILL_DIR}/scripts/sanitize.py" show_tech.txt -o clean.txt --map map.json
    ```
    IP（對應到 `10.x` / `2001:db8::`，netmask、`0.0.0.0`、`127.0.0.1` 不變）、MAC（三種格式，對應到 `02xx` locally administered）、hostname、domain、username、SNMP community、interface description、AP name、SSID、序號會換成一致的假值（同一個值在同一次執行中對應同一個假值，關聯不會斷）；password、secret、`key 7`、pre-shared-key、community、憑證直接換成 `<removed>`。interface 名稱、`%FAC-SEV-MNEMONIC`、時間戳、計數器、VLAN 編號不變，verify.py 的判讀結果相同。`--map` 寫出真值→假值對照表，只留在使用者本機，用來把結論對回真實設備；stderr 會印出各類型替換數量。看到使用者回報的是假值（`host1`、`10.0.1.5`）時，用假值回答，請他用對照表自己對回去。
 2. **存檔再執行**：把輸入寫到 scratchpad 的暫存檔，然後執行（Python 3.9+，只用 stdlib）：
    ```bash
-   python3 -I <skill-dir>/scripts/verify.py /path/to/input.txt
+   python3 -I "${CLAUDE_SKILL_DIR}/scripts/verify.py" /path/to/input.txt
    ```
    需要結構化結果時加 `--json`。可一次給多個檔案；不給檔案則讀 stdin。
    文字報告會把重複事件（同 status / layer / source / cause / 設備 / 物件）合併成一筆，顯示 `(xN)` 次數、第一筆與最後一筆 evidence，`next` 只列一次；每層最多列 30 組（依 FAIL → RCVD → INFO → OK、再依次數排序），其餘以「另有 N 組未列出」帶過。`--json` 保留每一筆 finding，另附 `groups` 摘要。
@@ -62,8 +62,9 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - `%SEC-6-IPACCESSLOGP denied` 雖為 severity 6，仍判為 `[FAIL]`，因為代表流量被擋；若為預期行為請告訴使用者可忽略。
 - 規則中標 `(community)` 的 mnemonic 只在 Cisco Community 找到佐證，未在 System Message Guide 逐條核對。IOS XE 的 `CRYPTO_ENGINE-4-CSDL_COMPLIANCE_RSA_WEAK_KEYS`（RSA key 不符安全規範）與 `IOSXE-3-PLATFORM ... Stealthwatch Cloud is not initialized`（未設定 SWC 時被輪詢）也屬此類，判 `[INFO]`。
 - `show tech-support`：平台只依設備自己的 `show version` / `show inventory` 判斷，`show cdp neighbors detail` 中鄰居的版本字串不算；OBFL（`show logging onboard`，`MM/DD/YYYY` 開頭）的紀錄會標「OBFL 歷史紀錄」，可能是數年前的事件，`IOSXE-2-*_INSERTED/REMOVED` 判 `[INFO]`、`DIAGNOSTICS_FAILED` / `PS_FAULT` 判 `[FAIL]`（無原廠 mnemonic 文件）；OBFL `[FAIL]` 的說明會標出距擷取時間（`show clock`，沒有時用最新一筆 OBFL）幾天，文字報告把 OBFL 另列在各層之後的「OBFL 歷史紀錄」一節，「最低異常層」只看即時 log。回報時把它當成歷史紀錄（寫出日期與天數），不要說成目前的故障；判定仍計入，只是因為 OBFL 沒有「已恢復」的紀錄，請使用者用 `show environment all`、`show diagnostic result switch all` 確認現況。`PKI-3-CRL_FETCH_FAIL` 等 CRL / trustpool 下載失敗判 `[INFO]`（FN72298、CSCvz79364）。
-- 9800 client exclusion（`CLIENT_EXCLUSION_SERVER` / `CLIENT_ORCH_LOG ADD_TO_EXCLUSIONLIST_REASON`，含 Wrong PSK、IP theft）判 `[FAIL]`、`CLIENT_ADDED_TO_RUN_STATE` 判 `[INFO]`、`CLOUDM_ONBOARDING` 失敗與成功配對，依 IOS XE 17.18 System Message Guide 與 Doc 218395；`MSGDEVICENOTREG` 依 Doc 221756，`STACKMGR KA_MISSED` 依 Doc 220277。`DTLS REPLAY_ERROR_DTLS` 依 CSCwc67885 判 `[INFO]`；`DOT11_LOG CLIENT_DOT11_ERROR` 找不到出處，維持 UNKNOWN。
-- 9800 的 `SWPORT-4-MAC_CONFLICT`、PMK propagation failed、AP crash、`AAA-3-BADSERVERTYPEERROR` 只有 Cisco Community 佐證（標 `(community)`）；`AP_MSG_THRESHOLD`、`WLC_CONFIG_CHECKER_WARNING` 依真實 9800-CL 輸出的字樣判讀，未找到原廠文件。
+- 9800 client exclusion（`CLIENT_EXCLUSION_SERVER` / `CLIENT_ORCH_LOG ADD_TO_EXCLUSIONLIST_REASON`，含 Wrong PSK、IP theft）判 `[FAIL]`、`CLIENT_ADDED_TO_RUN_STATE` 判 `[INFO]`、`CLOUDM_ONBOARDING` 失敗與成功配對，依 IOS XE 17.18 System Message Guide 與 Doc 218395；`MSGDEVICENOTREG` 依 Doc 221756，`STACKMGR KA_MISSED` 依 Doc 220277。`DTLS REPLAY_ERROR_DTLS` 依 CSCwc67885 判 `[INFO]`；`DOT11_LOG CLIENT_DOT11_ERROR` 在 IOS XE 26.1.x System Message Guide 只有 `Error in [chars]` 範本、沒有具體原因，維持 UNKNOWN。
+- IOS XE 26.1.x System Message Guide 中 severity 5–6 但代表故障的訊息判 `[FAIL]`：`CLIENT_ORCH_LOG ADD_TO_EXCLUSIONLIST_MAC_THEFT_REASON`（client 因 MAC theft 被排除）、`STACKMGR` / `NODE_HDLR` 的 `CHASSIS_REMOVED`（同一 member 之後出現 `CHASSIS_READY` 則為 `[RCVD]`）、`SESSION_MGR SECURITY_VIOLATION`（port 已 error-disabled）、`RADIUS_AUDIT_MESSAGE` 的 `RADIUS_DEAD` / `ALLDEADSERVER`、`CW_LIC ENFORCED_AP`（radio 因授權被關閉）。該指南不含 ILPOWER、EtherChannel、STP、OSPF 等 IOSd 訊息。
+- 9800 的 `SWPORT-4-MAC_CONFLICT`、PMK propagation failed、AP crash、`AAA-3-BADSERVERTYPEERROR` 只有 Cisco Community 佐證（標 `(community)`）；`AP_MSG_THRESHOLD`、`WLC_CONFIG_CHECKER_WARNING` 的 mnemonic 與 severity 依 IOS XE 26.1.x System Message Guide，但該指南只有 `Warning : [chars]`、`config check: [chars]` 範本，字樣依真實 9800-CL 輸出判讀。
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
@@ -72,10 +73,10 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 ## 測試
 
 ```bash
-python3 -I <skill-dir>/tests/test_verify.py
-python3 -I <skill-dir>/tests/test_sanitize.py
+python3 -I "${CLAUDE_SKILL_DIR}/tests/test_verify.py"
+python3 -I "${CLAUDE_SKILL_DIR}/tests/test_sanitize.py"
 ```
-`tests/fixtures/` 為合成的範例資料（`doc_show/` 為原廠範例輸出）。`adversarial/` 的 112 組對抗輸入與 `adversarial_snapshot.txt` 比對，結果改變時測試失敗；確認新結果正確後以 `UPDATE_SNAPSHOT=1` 重跑上述指令更新 snapshot。解析器另以 networktocode/ntc-templates（Apache-2.0）的真實 IOS / NX-OS / IOS XR 輸出比對過；據此修正的格式以節錄（改過名稱）放在 test_verify.py。新增規則時同步加 fixture 與 assert。
+`tests/fixtures/` 為合成的範例資料（`doc_show/` 為原廠範例輸出）。`adversarial/` 的 113 組對抗輸入與 `adversarial_snapshot.txt` 比對，結果改變時測試失敗；確認新結果正確後以 `UPDATE_SNAPSHOT=1` 重跑上述指令更新 snapshot。解析器另以 networktocode/ntc-templates（Apache-2.0）的真實 IOS / NX-OS / IOS XR 輸出比對過；據此修正的格式以節錄（改過名稱）放在 test_verify.py。新增規則時同步加 fixture 與 assert。
 
 ## 參考文件
 

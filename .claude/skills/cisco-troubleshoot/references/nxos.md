@@ -2,7 +2,7 @@
 
 查修邏輯同 [osi-layers.md](osi-layers.md)，此檔只列 NX-OS 的差異。ACI mode 的 Nexus 不在範圍內（由 APIC 管理，CLI 與 log 不同）。
 
-版本（查閱日 2026-12-06）：Nexus 9000 最新為 10.6(4)M / 10.6(3)F。回答「最新版」前先重新查 release notes。
+版本（查閱日 2026-12-10）：Nexus 9000 最新為 10.6(4)M / 10.6(3)F，另有 10.6(3s)F（release notes 2026-10-21）。回答「最新版」前先重新查 release notes。
 
 ## 共通差異
 
@@ -94,4 +94,4 @@ OSPF log（N9K Routing Messages Reference 10.5(2)F）：`%OSPF-5-ADJCHANGE: Nbr 
 - [Nexus 9000 System Messages Reference, 10.6(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/106x/system-messages/n9k-syslogs-10-6-2-f.html)（ETHPORT、VPC 等）
 - [Nexus 9000 System Routing Messages Reference, 10.5(2)F](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus9000/sw/105x/system-messages/n9k-syslogs-routing-10-5-2-f.html)（OSPF）
 - [Nexus 9000 Interfaces Configuration Guide, 10.6(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/interfaces/cisco-nexus-9000-series-nx-os-interfaces-configuration-guide-release-106x/m_configuring_basic_interface_parameters_93x.html)（errdisable recovery）
-- [Nexus 9000 Release Notes 清單](https://www.cisco.com/c/en/us/support/switches/nexus-9000-series-switches/products-release-notes-list.html)（10.6(4)M、10.6(3)F 等）
+- [Nexus 9000 Release Notes 清單](https://www.cisco.com/c/en/us/support/switches/nexus-9000-series-switches/products-release-notes-list.html)（10.6(4)M、10.6(3)F、10.6(3s)F 等）

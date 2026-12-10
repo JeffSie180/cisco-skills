@@ -574,7 +574,7 @@ r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n
 assert [f["status"] for f in r["findings"]] == ["info", "info"], verify.render(r)  # no member: unused, not a fault
 
 # 9800 messages left UNKNOWN on a real 9800-CL show tech, now classified (17.18 System Message Guide, Docs 218395,
-# 221756, 220277, 222539, CSCwc67885; values made up). DOT11 CLIENT_DOT11_ERROR has no source and stays UNKNOWN.
+# 221756, 220277, 222539, CSCwc67885; values made up). DOT11_LOG CLIENT_DOT11_ERROR stays UNKNOWN: the 26.1.x guide only says "Error in [chars]".
 w = "Dec  4 13:%02d:00.000 CST: %%%s: Chassis 1 R0/0: wncd: %s"
 r = verify.analyze("\n".join([
     w % (1, "CLIENT_EXCLUSION_SERVER-5-ADD_TO_EXCLUSIONLIST_REASON_DYNAMIC", "Client MAC: 0200.5e00.0001 was added to exclusion list associated with AP Name:AP-01, BSSID:MAC: 0200.5e00.0a01, reason:Wrong PSK"),
@@ -595,6 +595,17 @@ assert got == [("issue", "L2"), ("issue", "L2"), ("info", "L2"), ("recovered", "
                ("issue", "SYS"), ("issue", "SYS"), ("info", "L3"), ("ok", "L7"), ("info", "SYS"), ("info", "L7"),
                ("info", "L4")], got
 assert "theft" in r["findings"][1]["cause"] and "Wrong PSK" in r["findings"][0]["cause"]
+
+# Severity 5-6 messages that are faults (IOS XE 26.1.x System Message Guide): each alone must not read as HEALTHY.
+with open(os.path.join(HERE, "fixtures", "adversarial", "113_smg26_low_sev_faults.txt"), encoding="utf-8") as fh:
+    low = fh.read()
+r = verify.analyze(low)
+assert [(f["status"], f["layer"]) for f in r["findings"]] == [
+    ("issue", "L2"), ("recovered", "SYS"), ("issue", "SYS"), ("ok", "SYS"), ("issue", "L2"), ("issue", "L7"),
+    ("issue", "L7"), ("ok", "L7"), ("issue", "SYS")], verify.render(r)
+assert "MAC theft" in r["findings"][0]["cause"] and r["findings"][4]["interface"] == "GigabitEthernet1/0/5"
+for line, f in zip(low.splitlines(), r["findings"]):
+    assert f["status"] == "ok" or verify.analyze(line)["verdict"] == "ISSUES FOUND", line
 
 # OBFL failures keep the verdict (a fault is logged once and may still be live); the cause gives the age vs. the
 # capture time (show clock, else the newest OBFL entry).
