@@ -1,0 +1,9 @@
+*Dec 10 10:00:00.000: %CLIENT_ORCH_LOG-5-ADD_TO_EXCLUSIONLIST_MAC_THEFT_REASON: Chassis 1 R0/0: wncd: Client 0200.5e00.0002 with IP: 192.0.2.20 was added to exclusion list, legit ifid: 0x00000001, current ifid: 0x00000002, reason: duplicate MAC
+*Dec 10 10:01:00.000: %STACKMGR-6-CHASSIS_REMOVED: Chassis 1 R0/0: stack_mgr: Chassis 2 has been removed from the stack.
+*Dec 10 10:02:00.000: %STACKMGR-6-CHASSIS_REMOVED_KA: Chassis 1 R0/0: stack_mgr: Chassis 3 has been removed from the stack due to keepalive failure.
+*Dec 10 10:03:00.000: %STACKMGR-6-CHASSIS_READY: Chassis 1 R0/0: stack_mgr: Chassis 2 is ready.
+*Dec 10 10:04:00.000: %SESSION_MGR-5-SECURITY_VIOLATION: Switch 1 R0/0: smd: Security violation on the interface GigabitEthernet1/0/5, new MAC address (0200.5e00.0003) is seen. AuditSessionID 0A0000010000000100000001
+*Dec 10 10:05:00.000: %RADIUS_AUDIT_MESSAGE-6-RADIUS_DEAD: Chassis 1 R0/0: smd: RADIUS server 192.0.2.50:1812,1813 is not responding.
+*Dec 10 10:06:00.000: %RADIUS_AUDIT_MESSAGE-6-ALLDEADSERVER: Chassis 1 R0/0: smd: Group ISE: No active radius servers found. Id 1.
+*Dec 10 10:07:00.000: %RADIUS_AUDIT_MESSAGE-6-RADIUS_ALIVE: Chassis 1 R0/0: smd: RADIUS server 192.0.2.50:1812,1813 is being marked alive.
+*Dec 10 10:08:00.000: %CW_LIC-5-ENFORCED_AP: Chassis 1 R0/0: wncd: AP with mac address 0200.5e00.0a01 radios are down because of license enforcement

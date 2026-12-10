@@ -32,6 +32,16 @@
    issue L1 %IOSXE-2-PS_FAULT -
    issue L1 %IOSXE-2-DIAGNOSTICS_FAILED -
    issue L1 %IOSXE-2-PS_FAULT -
+== 113_smg26_low_sev_faults.txt | ISSUES FOUND (6) | unknown
+   issue L2 %CLIENT_ORCH_LOG-5-ADD_TO_EXCLUSIONLIST_MAC_THEFT_REASON -
+   recovered SYS %STACKMGR-6-CHASSIS_REMOVED -
+   issue SYS %STACKMGR-6-CHASSIS_REMOVED_KA -
+   ok SYS %STACKMGR-6-CHASSIS_READY -
+   issue L2 %SESSION_MGR-5-SECURITY_VIOLATION GigabitEthernet1/0/5
+   issue L7 %RADIUS_AUDIT_MESSAGE-6-RADIUS_DEAD -
+   issue L7 %RADIUS_AUDIT_MESSAGE-6-ALLDEADSERVER -
+   ok L7 %RADIUS_AUDIT_MESSAGE-6-RADIUS_ALIVE -
+   issue SYS %CW_LIC-5-ENFORCED_AP -
 == 11_bgp_v6wrap.txt | ISSUES FOUND (1) | unknown
    issue L3 show ip bgp summary -
    ok L3 show ip bgp summary -
@@ -88,7 +98,7 @@
    issue L2 show ip interface brief GigabitEthernet1/0/48
    info L1 show ip interface brief Port-channel10
 == 30_stack.txt | ISSUES FOUND (2) | unknown
-   issue UNKNOWN %STACKMGR-4-SWITCH_REMOVED -
+   issue SYS %STACKMGR-4-SWITCH_REMOVED -
    issue UNKNOWN %PLATFORM_FEP-1-FRU_PS_ACCESS -
    info UNKNOWN %PLATFORM_PM-6-FRULINK_INSERTED -
    info UNKNOWN %IOSXE_OIR-6-REMSFP TenGigabitEthernet1/1/1
