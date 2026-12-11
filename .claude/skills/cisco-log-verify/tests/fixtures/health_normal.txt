@@ -19,7 +19,7 @@ SW1#show switch
 *1       Active   0200.0000.0001     15     V02     Ready                               
  2       Standby  0200.0000.0002     1      V02     Ready                               
 WLC1#show chassis
-*1       Active   0200.0000.0001     2      V02     Ready                169.254.0.243  
+*1       Active   0200.0000.0001     2      V02     Ready                192.0.2.1    
 SW1#show power inline
 Available:4995.0(w)  Used:0.0(w)  Remaining:4995.0(w)
 Gi1/0/4   auto   off        0.0     n/a                 n/a   30.0 

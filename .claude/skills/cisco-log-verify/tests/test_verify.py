@@ -107,6 +107,7 @@ REGRESSION = [
     ("DOM table low alarm", "Te1/1/1      35.2       3.29      6.5      -2.1     -40.0 --", "ISSUES FOUND"),
     ("DOM table normal", "Te1/1/1      35.2       3.29      6.5      -2.1     -3.0", "NO INPUT"),
     ("status connected only", "Gi1/0/1                      connected    10         a-full a-1000 10/100/1000BaseTX", "HEALTHY"),
+    ("status row described as auto", "Gi1/0/1   auto               connected    10         a-full a-1000 10/100/1000BaseTX", "HEALTHY"),
     ("status a-half", "Gi1/0/2                      connected    10         a-half  a-100 10/100/1000BaseTX", "ISSUES FOUND"),
     ("aaa up only", "     State: current UP, duration 9000s, previous duration 0s", "HEALTHY"),
     ("stp dispute", "Gi1/0/1             Desg BLK 4         128.1    P2p Dispute", "ISSUES FOUND"),

@@ -651,7 +651,7 @@ CPU_HIGH = 80  # shortcut: one threshold for every platform, make it an option i
 STACK_ROW = re.compile(r"^\*?\s*(\d+)\s+(?:Active|Standby|Member|Master)\s+[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s+\d+"
                        r"\s+(?:V?\d+\s+)?([A-Za-z].*?)(?:\s+\d+(?:\.\d+){3})?$", re.I)  # 9800 show chassis adds an IP
 STACK_BUSY = ("initializing", "syncing", "sync not started", "ha sync in progress", "progressing", "waiting")
-POE_ROW = re.compile(r"^(\S+)\s+(auto|static|consumption|off|never)\s+(\S+)\s+[\d.]+\s", re.I)
+POE_ROW = re.compile(r"^(\S+)\s+(auto|static|consumption|off|never)\s+(\S+)\s+\d+\.\d+\s", re.I)  # 15.4 W, not a VLAN number (show interfaces status)
 POE_AVAIL = re.compile(r"^Available:\s*([\d.]+)\(w\)\s+Used:\s*([\d.]+)\(w\)\s+Remaining:\s*(-?[\d.]+)\(w\)", re.I)
 DIAG_OVERALL = re.compile(r"^Overall Diagnostic Result(?: for (.+?))?\s*:\s*(\S.*)$", re.I)
 DIAG_TEST = re.compile(r"^\d+\)\s+(\w+)\b:?\s*(?:-+>\s*([.FUIEA]))?$")
