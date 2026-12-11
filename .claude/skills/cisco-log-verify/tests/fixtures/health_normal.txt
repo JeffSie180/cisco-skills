@@ -1,0 +1,29 @@
+SW1#show environment all
+Switch 1 FAN 1 is OK
+FAN PS-2 is NOT PRESENT
+Switch 1: SYSTEM TEMPERATURE is OK
+Temperature State: GREEN
+1A  PWR-C1-350WAC-P     ABC0000X000  OK              Good     n/a      350 
+1B  Not Present
+ Sensor          Location        State               Reading       Range(min-max)       
+ PS1 Vout        1               GOOD               56174 mV          na
+ PS2 Vin         1               NOT PRESENT            0 mV        90 - 264
+ SYSTEM INLET    1               GREEN                 33 Celsius   0 - 56
+Number of Critical alarms:  0
+SW1#show processes cpu sorted
+CPU utilization for five seconds: 92%/7%; one minute: 48%; five minutes: 47%
+SW1#show processes cpu platform sorted
+CPU utilization for five seconds:  8%, one minute:  8%, five minutes: 10%
+Core 12: CPU utilization for five seconds: 99%, one minute: 99%, five minutes: 99%
+SW1#show switch
+*1       Active   0200.0000.0001     15     V02     Ready                               
+ 2       Standby  0200.0000.0002     1      V02     Ready                               
+WLC1#show chassis
+*1       Active   0200.0000.0001     2      V02     Ready                169.254.0.243  
+SW1#show power inline
+Available:4995.0(w)  Used:0.0(w)  Remaining:4995.0(w)
+Gi1/0/4   auto   off        0.0     n/a                 n/a   30.0 
+SW1#show diagnostic result switch all
+  Overall Diagnostic Result for switch 1 : PASS
+    2) TestOBFL ------------------------> U
+    3) TestFantray ---------------------> .

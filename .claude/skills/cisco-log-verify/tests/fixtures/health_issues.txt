@@ -1,0 +1,70 @@
+SW1#show environment all
+Switch 1 FAN 1 is OK
+Switch 1 FAN 2 is FAULTY
+FAN PS-1 is OK
+FAN PS-2 is NOT PRESENT
+Switch 1: SYSTEM TEMPERATURE is OK
+Inlet Temperature Value: 50 Degree Celsius
+Temperature State: YELLOW
+SW  PID                 Serial#     Status           Sys Pwr  PoE Pwr  Watts
+--  ------------------  ----------  ---------------  -------  -------  -----
+1A  Unknown             Unknown      No Input Power  Bad      Bad      235 
+1B  PWR-C1-350WAC       ABC0000X000  OK              Good     Good     350 
+2A  PWR-C1-350WAC       ABC0000X001  OK              Good     Bad      350 
+2B  Not Present
+Switch	 FAN	 Speed	 State	 Airflow direction
+---------------------------------------------------
+  1  	  1	5440 	  OK	 Front to Back
+  1  	  2	0 	  FAULTY	 Front to Back
+Sensor List:  Environmental Monitoring 
+ Sensor                  Location        State           Reading         
+ PSOC-MB_0: VOUT         Switch1-R0      Normal          12101 mV
+ Temp:   Inlet           Switch1-R0      Minor           52 Celsius
+SW2#show environment status
+Power                                                       Fan States
+Supply  Model No              Type  Capacity  Status        1     2
+------  --------------------  ----  --------  ------------  -----------
+PS1     C9400-PWR-3200AC      ac    3200 W    active        good  good 
+PS2     C9400-PWR-3200AC      ac    3200 W    faulty        good  good 
+PS3     C9400-PWR-3200AC      ac    3200 W    active        good  fail 
+PS4     Not Present           N/A   N/A       N/A        N/A   N/A  
+FM0     ok          good  good  good  good 
+FM1     ok          good  fail  good  good 
+Fantray : fail
+Number of Critical alarms:  0
+Number of Major alarms:     2
+SW1#show processes cpu sorted
+CPU utilization for five seconds: 99%/60%; one minute: 98%; five minutes: 97%
+ PID Runtime(ms)     Invoked      uSecs   5Sec   1Min   5Min TTY Process 
+SW1#show switch
+Switch/Stack Mac Address : 0200.0000.0001 - Local Mac Address
+                                             H/W   Current
+Switch#   Role    Mac Address     Priority Version  State 
+-------------------------------------------------------------------------------------
+*1       Active   0200.0000.0001     15     V02     Ready                               
+ 2       Member   0000.0000.0000     0              Removed                             
+ 3       Member   0200.0000.0003     1      V01     V-Mismatch                          
+ 4       Member   0000.0000.0000     0      0       Provisioned                         
+ 5       Standby  0200.0000.0005     1      V01     HA sync in progress                 
+SW1#show power inline
+Module   Available     Used     Remaining
+1          1440.0       15.4      1424.6
+Interface Admin  Oper       Power   Device              Class Max
+                            (Watts)                            
+--------- ------ ---------- ------- ------------------- ----- ----
+Gi1/0/1   auto   on         15.4    AIR-AP              4     30.0 
+Gi1/0/2   auto   faulty     0.0     n/a                 n/a   30.0 
+Gi1/0/3   auto   power-deny 0.0     n/a                 n/a   30.0 
+Gi1/0/4   auto   off        0.0     n/a                 n/a   30.0 
+Gi1/0/5   off    off        0.0     n/a                 n/a   30.0 
+SW1#show diagnostic result switch all
+switch 1  module 1:   SerialNo : ABC0000X000
+  Overall Diagnostic Result for switch 1  module 1 : MINOR ERROR
+  Test results: (. = Pass, F = Fail, U = Untested)
+    1) TestGoldPktLoopback: 
+   Port  1  2  3  4
+   ----------------
+         U  F  U  U 
+    2) TestOBFL ------------------------> U
+    3) TestFantray ---------------------> .
+    5) TestThermal ---------------------> F

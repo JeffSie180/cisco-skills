@@ -702,6 +702,48 @@ if snap != want:
     sys.exit("adversarial snapshot changed:\n" + "".join(list(difflib.unified_diff(
         want.splitlines(True), snap.splitlines(True), "snapshot", "now"))[:80]))
 
+# Health commands: show environment / processes cpu / switch / power inline / diagnostic result.
+r = load("health_issues.txt")
+got = sorted({(f["source"].replace("show ", ""), f["object"], f["cause"].split("：")[0] if "environment" not in f["source"]
+               else f["cause"]) for f in issues(r)})
+assert got == sorted([
+    ("environment", "Switch 1 FAN 2", "風扇：FAULTY"), ("environment", "", "溫度狀態：YELLOW"),
+    ("environment", "PSU 1A", "電源：No Input Power"), ("environment", "PSU 2A", "電源：OK，Sys Pwr Good / PoE Pwr Bad"),
+    ("environment", "Temp: Inlet (Switch1-R0)", "感測器：Minor"),
+    ("environment", "PS2", "電源：faulty"), ("environment", "PS3", "電源：active，風扇 fail"),
+    ("environment", "FM1", "風扇：fail"), ("environment", "", "Fantray：fail"), ("environment", "", "環境告警數：Major = 2"),
+    ("processes cpu", "", "CPU 5 秒 99%、5 分鐘平均 97%"),
+    ("switch", "Switch 2", "Stack member 狀態 Removed"), ("switch", "Switch 3", "Stack member 狀態 V-Mismatch"),
+    ("power inline", "Gi1/0/2", "PoE 狀態 faulty"), ("power inline", "Gi1/0/3", "PoE 狀態 power-deny"),
+    ("diagnostic result", "switch 1 module 1", "診斷結果 MINOR ERROR"),
+    ("diagnostic result", "switch 1 module 1", "診斷項目 TestGoldPktLoopback 失敗"),
+    ("diagnostic result", "switch 1 module 1", "診斷項目 TestThermal 失敗")]), got
+assert r["unparsed"] == [], r["unparsed"]
+r = load("health_normal.txt")
+assert r["verdict"] == "HEALTHY" and r["unparsed"] == [], verify.render(r)
+assert sum("Ready" in f["cause"] for f in r["findings"]) == 3, "show chassis ends with an IP"
+assert any(f["status"] == "info" and "尖峰" in f["cause"] for f in r["findings"])
+
+# Commands whose output gave no finding are named, so HEALTHY is not read as "everything was checked".
+IFUP = "GigabitEthernet1/0/1 is up, line protocol is up (connected)\n"
+for text, want in [
+    ("SW1#show interfaces\n" + IFUP + "SW1#show ntp status\nClock is unsynchronized\n", ["show ntp status"]),
+    ("------------------ show vrf ------------------\n\nx\n------------------ show interfaces ------------------\n" + IFUP, ["show vrf"]),
+    ("show standby brief\nVl10  10  100 P Init\n", ["show standby brief"]),
+    ("RP/0/RP0/CPU0:R1#show bfd session\nx\n(Cisco Controller) >show ap summary\nx\n", ["show bfd session", "show ap summary"]),
+    ("SW1#sh ntp stat\nx\nSW1#sh ntp stat\nx\n", ["sh ntp stat"]),               # abbreviated, listed once
+    ("SW1#show logging\n%SYS-5-CONFIG_I: Configured from console\nSW1#show running-config\nhostname SW1\n", []),
+    ("SW1#show interfaces\n" + IFUP, []), ("SW1#show spanning-tree\nVLAN0001\n", []),  # silent when healthy
+    ("Switch#   Role    Mac Address     Priority Version  State\n", []),           # table header, not a prompt
+]:
+    got = verify.analyze(text)["unparsed"]
+    assert got == want, (text, got)
+out = verify.render(verify.analyze("SW1#show interfaces\n" + IFUP + "SW1#show ntp status\nx\n"))
+assert "VERDICT: HEALTHY" in out and "未判讀：1 個指令" in out and "show ntp status" in out, out
+assert "未判讀" not in verify.render(verify.analyze("SW1#show interfaces\n" + IFUP))
+out = verify.render(verify.analyze("".join("SW1#show platform p%d\nx\n" % i for i in range(20)) + "SW1#show ntp status\nx\n"))
+assert "未判讀：21 個指令" in out and "需人工檢視：show ntp status" in out and "完整清單" in out, out
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
