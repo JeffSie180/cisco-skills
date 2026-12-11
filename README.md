@@ -31,7 +31,7 @@
 claude plugin install cisco-skills --marketplace JeffSie180/cisco-skills
 ```
 
-較舊版本先 `claude plugin marketplace add JeffSie180/cisco-skills`，再 `claude plugin install cisco-skills@jeffsie180-cisco-skills`。以 plugin 安裝時 skill 名稱有前綴，例如 `/cisco-skills:cisco-log-verify`。
+較舊版本先 `claude plugin marketplace add JeffSie180/cisco-skills`，再 `claude plugin install cisco-skills@jeffsie180-cisco-skills`。
 
 **更新**：第三方 marketplace 預設不自動更新。要自動更新，在 Claude Code 輸入 `/plugin`，到 **Marketplaces** 分頁選 `jeffsie180-cisco-skills`，打開 auto-update；之後每次啟動 session 會在背景檢查新版，出現 `Plugin updated` 提示時輸入 `/reload-plugins` 立即套用，否則下次啟動生效。手動更新：
 
@@ -49,7 +49,26 @@ mkdir -p ~/.claude/skills && ln -s "$PWD/.claude/skills/cisco-troubleshoot" "$PW
 
 Plugin 與這兩種方式不要同時用，以免同一個 skill 載入兩份。
 
-Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、「Gi1/0/5 一直 err-disabled」、「vPC peer-link down」、「AP join 不上 9800」；也可以直接輸入 `/cisco-troubleshoot`、`/cisco-log-verify`。
+## Slash 指令
+
+| | `/cisco-troubleshoot` | `/cisco-log-verify` |
+|---|---|---|
+| **什麼時候用** | 有故障現象，要找原因 | 手上有 log 或 `show` 輸出，想知道哪裡異常 |
+| **你要給的** | 症狀，例如「AP join 不上」 | 貼上輸出，或給檔案路徑 |
+| **怎麼做** | 先辨識 OS，再依 OSI 七層逐層隔離 | 執行 `verify.py`，依規則逐筆判讀 |
+| **你會得到** | 該下的 `show` 指令、判讀標準、下一步 | 各層的異常與下一步，以及 `HEALTHY` 或 `ISSUES FOUND` 的判定 |
+
+用法範例：
+
+```text
+/cisco-troubleshoot Nexus vPC peer-link down，兩台都看得到對方的 keepalive
+/cisco-log-verify 幫我判讀 /path/to/show_tech.txt
+/cisco-log-verify 客戶的 show tech 要怎麼去識別化再貼上來？
+```
+
+以 plugin 安裝時，指令改為 `/cisco-skills:cisco-troubleshoot`、`/cisco-skills:cisco-log-verify`。
+
+不打指令也可以：Skill 會依描述自動觸發，例如貼上 `%LINK-3-UPDOWN` log、「Gi1/0/5 一直 err-disabled」、「vPC peer-link down」、「AP join 不上 9800」。
 
 ## 單獨使用 verify.py
 
