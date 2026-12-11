@@ -630,8 +630,162 @@ def _ec_judge(ec):
     ec["f"].update(finding("L2", st, "show etherchannel summary", cause, cmds, ec["line"], iface=ec["po"]))
 
 
-def parse_show(lines):
+# Health commands. Formats: Catalyst 9300 Command Reference 16.9 (show environment all, show power inline, show switch),
+# 9300 Configuring Internal Power Supplies 17.14 (PSU status), real C9300 / C9400 / C9500 / 9800 output.
+ENV_FAN = re.compile(r"^(?:Switch (\d+):? )?(FAN(?: \S+)?) is (\S.*)$")
+ENV_TEMP = re.compile(r"^(?:Switch (\d+):? )?(?:SYSTEM )?TEMPERATURE is (\S.*)$")
+ENV_COLOR = re.compile(r"^Temperature State: (\w+)$")
+ENV_ALARMS = re.compile(r"^Number of (Critical|Major|Minor) alarms:\s+(\d+)$")
+ENV_FANTRAY = re.compile(r"^Fantray : (\S.*)$")
+PSU_ROW = re.compile(r"^(\d+[AB])\s+(?:(Not Present)|\S+\s+\S+\s+(\S.*?)\s+(Good|Bad|n/a)\s+(Good|Bad|n/a)(?:\s+\S+)?)$", re.I)
+MOD_PSU_ROW = re.compile(r"^(PS\d+)\s+(?:Not Present|\S+)\s+(?:[A-Za-z]+|N/A)\s+(?:\d+ W|N/A)\s+(\S.*?)\s{2,}(\S.*)$")
+MOD_FAN_ROW = re.compile(r"^(FM\d+)\s+(\S+)\s+(\S.*)$")
+FAN_TABLE_HDR = re.compile(r"^Switch\s+FAN\s+Speed\s+State")
+FAN_TABLE_ROW = re.compile(r"^(\d+)\s+(\d+)\s+\d+\s+(\S.*?)(?:\s+(?:Front|Back|Side)\b.*)?$")
+SENSOR_HDR = re.compile(r"^Sensor\s+Location\s+State\s+Reading")
+SENSOR_ROW = re.compile(r"^(\S.*?)\s+(\S+)\s{2,}([A-Za-z][A-Za-z ]*?)\s{2,}(-?[\d.]+ ?(?:mV|mA|mW|V|A|W|Watts|Celsius|rpm)\b)", re.I)
+ENV_GOOD = {"ok", "good", "normal", "green", "active", "standby", "n/a"}
+ENV_ABSENT = {"not present", "n/a"}
+CPU_LINE = re.compile(r"^CPU utilization for five seconds:\s+(\d+)%(?:/\d+%)?[;,] one minute:\s+(\d+)%[;,] five minutes:\s+(\d+)%")
+CPU_HIGH = 80  # shortcut: one threshold for every platform, make it an option if a platform runs hot by design
+STACK_ROW = re.compile(r"^\*?\s*(\d+)\s+(?:Active|Standby|Member|Master)\s+[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s+\d+"
+                       r"\s+(?:V?\d+\s+)?([A-Za-z].*?)(?:\s+\d+(?:\.\d+){3})?$", re.I)  # 9800 show chassis adds an IP
+STACK_BUSY = ("initializing", "syncing", "sync not started", "ha sync in progress", "progressing", "waiting")
+POE_ROW = re.compile(r"^(\S+)\s+(auto|static|consumption|off|never)\s+(\S+)\s+\d+\.\d+\s", re.I)  # 15.4 W, not a VLAN number (show interfaces status)
+POE_AVAIL = re.compile(r"^Available:\s*([\d.]+)\(w\)\s+Used:\s*([\d.]+)\(w\)\s+Remaining:\s*(-?[\d.]+)\(w\)", re.I)
+DIAG_OVERALL = re.compile(r"^Overall Diagnostic Result(?: for (.+?))?\s*:\s*(\S.*)$", re.I)
+DIAG_TEST = re.compile(r"^\d+\)\s+(\w+)\b:?\s*(?:-+>\s*([.FUIEA]))?$")
+DIAG_PORTS = re.compile(r"^[.FUIEA](?:\s+[.FUIEA])*$")
+
+
+def _env(what, state, obj, s):
+    st = state.strip().lower()
+    status = "info" if st in ENV_ABSENT else "ok" if st in ENV_GOOD else "issue"
+    # no object on healthy rows: 90 normal sensors become one group instead of 90
+    return finding("L1", status, "show environment", "%s：%s" % (what, "未安裝" if status == "info" else state.strip()),
+                   ["show environment all"] if status == "issue" else [], s, obj=obj if status != "ok" else "")
+
+
+def parse_health(s, st):
+    """One line of show environment / processes cpu / switch / power inline / diagnostic result -> finding or None.
+    st keeps table context between lines: tbl (current table), diag (unit), test (name)."""
+    for rx, name in ((FAN_TABLE_HDR, "fan"), (SENSOR_HDR, "sensor")):
+        if rx.match(s):
+            st["tbl"] = name
+            return None
+    m = CPU_LINE.match(s)
+    if m:
+        five_sec, _, five_min = map(int, m.groups())
+        src, text = "show processes cpu", "CPU 5 秒 %d%%、5 分鐘平均 %d%%" % (five_sec, five_min)
+        if five_min >= CPU_HIGH:
+            return finding("SYS", "issue", src, text + "：控制平面持續過載",
+                           ["show processes cpu sorted", "show processes cpu history"], s)
+        if five_sec >= CPU_HIGH:
+            return finding("SYS", "info", src, text + "：短暫尖峰，再量測一次", [], s)
+        return finding("SYS", "ok", src, text, [], s)
+    m = STACK_ROW.match(s)
+    if m:
+        num, state = m.group(1), m.group(2).strip()
+        low, src = state.lower(), "show switch"
+        if low == "ready":
+            return finding("SYS", "ok", src, "Stack member Ready", [], s, obj="Switch %s" % num)
+        if low in STACK_BUSY:
+            return finding("SYS", "info", src, "Stack member %s：尚未就緒，稍後再確認" % state, [], s, obj="Switch %s" % num)
+        if low in ("provisioned", "unprovisioned"):
+            return finding("SYS", "info", src, "Stack member %s：只有預先設定，沒有實體 member（確認是否預期）" % state,
+                           [], s, obj="Switch %s" % num)
+        return finding("SYS", "issue", src, "Stack member 狀態 %s" % state,
+                       ["show switch detail", "show switch stack-ports", "show version"], s, obj="Switch %s" % num)
+    m = DIAG_OVERALL.match(s)
+    if m:
+        st["tbl"], st["diag"], st["test"] = "diag", re.sub(r"\s+", " ", m.group(1) or ""), ""
+        res = m.group(2).strip()
+        up = res.upper()
+        status = "ok" if up == "PASS" else "info" if up in ("UNTESTED", "INCOMPLETE RESULT") else "issue"
+        return finding("SYS", status, "show diagnostic result", "診斷結果 %s" % res,
+                       ["show diagnostic result switch all detail"] if status == "issue" else [], s, obj=st["diag"])
+    if st.get("tbl") == "diag":
+        m = DIAG_TEST.match(s)
+        if m:
+            st["test"] = m.group(1)
+        bad = (m.group(2) if m else s if DIAG_PORTS.match(s) else "") or ""
+        if m or bad:
+            if re.search("[FEA]", bad):
+                return finding("SYS", "issue", "show diagnostic result", "診斷項目 %s 失敗" % (st["test"] or "?"),
+                               ["show diagnostic result switch all detail"], s, obj=st["diag"])
+            return None
+    m = ENV_FAN.match(s)
+    if m:
+        return _env("風扇", m.group(3), " ".join(x for x in (m.group(1) and "Switch " + m.group(1), m.group(2)) if x), s)
+    m = ENV_TEMP.match(s)
+    if m:
+        return _env("系統溫度", m.group(2), "Switch " + m.group(1) if m.group(1) else "", s)
+    m = ENV_COLOR.match(s)
+    if m:
+        return _env("溫度狀態", m.group(1), "", s)
+    m = ENV_FANTRAY.match(s)
+    if m:
+        return _env("Fantray", m.group(1), "", s)
+    m = ENV_ALARMS.match(s)
+    if m:
+        return _env("環境告警數", "OK" if m.group(2) == "0" else "%s = %s" % m.groups(), "", s)
+    m = MOD_PSU_ROW.match(s)
+    if m:
+        fans = [x for x in m.group(3).split() if x.lower() not in ENV_GOOD]
+        return _env("電源", "%s，風扇 %s" % (m.group(2), fans[0]) if fans else m.group(2), m.group(1), s)
+    m = MOD_FAN_ROW.match(s)
+    if m and all(re.fullmatch(r"good|n/a|fail\w*|fault\w*|bad", x, re.I) for x in m.group(3).split()):
+        bad = [x for x in m.group(3).split() if x.lower() not in ENV_GOOD]
+        return _env("風扇", bad[0] if bad else m.group(2), m.group(1), s)
+    m = PSU_ROW.match(s)
+    if m:
+        unit, absent, state, sys_pwr, poe_pwr = m.groups()
+        state = absent or state
+        if not absent and state.lower() in ENV_GOOD and "bad" in (sys_pwr.lower(), poe_pwr.lower()):
+            state += "，Sys Pwr %s / PoE Pwr %s" % (sys_pwr, poe_pwr)
+        return _env("電源", state, "PSU %s" % unit, s)
+    if st.get("tbl") == "fan":
+        m = FAN_TABLE_ROW.match(s)
+        if m:
+            return _env("風扇", m.group(3), "Switch %s FAN %s" % m.group(1, 2), s)
+    if st.get("tbl") == "sensor":
+        m = SENSOR_ROW.match(s)
+        if m:
+            return _env("感測器", m.group(3), "%s (%s)" % (re.sub(r"\s+", " ", m.group(1)), m.group(2)), s)
+    m = POE_AVAIL.match(s)
+    if m:
+        return finding("L1", "info", "show power inline", "PoE 可用 %s W、已用 %s W、剩餘 %s W" % m.groups(), [], s)
+    m = POE_ROW.match(s)
+    if m and IF_NAME.match(m.group(1)):
+        ifn, admin, oper = m.groups()
+        if oper.lower() == "on":
+            return finding("L1", "ok", "show power inline", "PoE 供電中", [], s)
+        if oper.lower() == "off" or admin.lower() in ("off", "never"):
+            return finding("L1", "info", "show power inline", "PoE 未供電（沒有 PoE 設備或已關閉）", [], s)
+        return finding("L1", "issue", "show power inline", "PoE 狀態 %s%s" % (oper, "：供電預算不足或超過 port 上限"
+                       if oper.lower().startswith("power-d") else ""),
+                       ["show power inline {if} detail", "show power inline"], s, iface=ifn)
+    return None
+
+
+# Where a command's output starts: "SW1#show switch", "RP/0/RP0/CPU0:R1#show ...", "(Cisco Controller) >show ...",
+# the "------------------ show switch ------------------" header of show tech, or the bare command on its own line.
+SHOW_CMD = re.compile(r"^(?:-{4,} (show .+?) -{4,}|(?:\([^)]{1,40}\)|[A-Za-z][\w.:/()-]{0,62})\s?[#>]\s*(sh(?:o|ow)?\s+\S.*)"
+                      r"|(show [a-z][\w /.|-]{1,60}))$", re.I)
+# No finding is normal for these: no health state in them, or the rules only report faults.
+SILENT_OK = re.compile(r"^sh\w* (?:run\w*|start\w*|clock|hist\w*|te\w*\S*|log\w*|msglog|traplog|spanning-tree"
+                       r"|int\w* (?:\S+ )*trans\w*)\b", re.I)
+
+
+def parse_show(lines, unparsed=None):
+    """Findings from show output. unparsed: a list that receives the commands whose output gave no finding."""
     out = []
+    cmd, cmd_start, cmd_seen, health = "", 0, False, {}
+
+    def close_cmd():
+        if unparsed is not None and cmd and not cmd_seen and len(out) == cmd_start \
+                and not SILENT_OK.match(cmd) and cmd not in unparsed:
+            unparsed.append(cmd)
     current_if = ""
     bgp_pending = ""
     err_cols = []
@@ -642,7 +796,19 @@ def parse_show(lines):
     for raw in lines:
         line = raw.rstrip()
         s = line.strip()
-        if not s or match_tag(line):
+        if not s:
+            continue
+        if match_tag(line):
+            cmd_seen = True
+            continue
+        m = "\b" not in s and SHOW_CMD.match(s)  # a terminal log with backspaces is a command being typed
+        if m:
+            close_cmd()
+            cmd, cmd_start, cmd_seen, health = re.sub(r"\s+", " ", next(filter(None, m.groups()))).strip(), len(out), False, {}
+            continue
+        f = parse_health(s, health)
+        if f:
+            out.append(f)
             continue
         m = SHOW_IF_HDR.match(s)
         if m:
@@ -929,6 +1095,7 @@ def parse_show(lines):
             out.append(finding("L7", "issue", "show aaa servers", "AAA server DEAD", ["show aaa servers"], s))
         elif re.search(r"State: current UP", s):
             out.append(finding("L7", "ok", "show aaa servers", "AAA server UP", [], s))
+    close_cmd()
     # show interfaces says "Port-channel22 is down (notconnect)" also when it has no member at all
     empty = {f["interface"] for f in out if f["source"] == "show etherchannel summary" and f["status"] == "info"}
     for f in out:
@@ -1150,10 +1317,12 @@ def analyze(text, since=None):
                 f["cause"] += "（距擷取時間 %d 天的歷史紀錄，本身不代表目前故障；用下列指令確認現況）" % (now - when).days
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
-    findings += parse_show(lines)
+    unparsed = []
+    findings += parse_show(lines, unparsed)
     issues = [f for f in findings if f["status"] == "issue"]
     verdict = "NO INPUT" if not findings else ("ISSUES FOUND" if issues else "HEALTHY")
     result = {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text), "findings": findings,
+              "unparsed": unparsed,
               "groups": [dict(zip(GROUP_KEY, k), count=len(fs)) for k, fs in group(findings).items()]}
     if since:
         result["since_skipped"] = skipped
@@ -1162,6 +1331,7 @@ def analyze(text, since=None):
 
 GROUP_KEY = ("status", "layer", "source", "cause", "host", "object")
 STATUS_RANK = {"issue": 0, "recovered": 1, "info": 2, "ok": 3}
+MAX_UNPARSED = 15  # commands named in the text report
 MAX_GROUPS = 30  # per layer in the text report, so a 37 MB show tech stays a few hundred lines
 
 
@@ -1218,6 +1388,11 @@ def render(result):
     if "since_skipped" in result:
         out.append("--since: 略過 %d 行較舊的 syslog" % result["since_skipped"])
     out.append("VERDICT: %s (%d issue(s))" % (result["verdict"], result["issue_count"]))
+    if result["unparsed"]:
+        # show tech is mostly "show platform ..." internals: list the rest first
+        cmds = sorted(result["unparsed"], key=lambda c: c.lower().startswith("show platform"))
+        out.append("未判讀：%d 個指令的輸出沒有對應規則，上面的判定不涵蓋它們，需人工檢視：%s%s" % (
+            len(cmds), "、".join(c[:60] for c in cmds[:MAX_UNPARSED]), " …（完整清單用 --json）" if len(cmds) > MAX_UNPARSED else ""))
     if lowest:
         out.append("建議從最低的異常層開始處理：%s" % LAYER_NAME[lowest])
     elif any(fs[0]["status"] == "issue" for fs in history):

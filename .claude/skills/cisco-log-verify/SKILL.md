@@ -13,7 +13,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 
    | OS | 指令 |
    |---|---|
-   | IOS / IOS XE | `terminal length 0`、`show logging`、`show interfaces`、`show ip interface brief`、`show interfaces status`、`show ip ospf neighbor`、`show ip bgp summary`、`show aaa servers` |
+   | IOS / IOS XE | `terminal length 0`、`show logging`、`show interfaces`、`show ip interface brief`、`show interfaces status`、`show ip ospf neighbor`、`show ip bgp summary`、`show aaa servers`；健康檢查：`show environment all`、`show processes cpu sorted`、`show switch`、`show power inline`、`show diagnostic result switch all` |
    | NX-OS | `terminal length 0`、`show logging logfile`、`show interface`、`show interface counters errors`、`show interface brief`、`show interface status err-disabled`、`show ip interface brief vrf all`、`show vpc brief` |
    | 9800 WLC | `terminal length 0`、`show logging`、`show logging \| include AP Event:` |
    | AireOS WLC | `config paging disable`（只影響目前 session）、`show msglog`、`show traplog` |
@@ -41,6 +41,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    - `client-auth`：9800 的 `%DOT1X-5-FAIL` / `%SESSION_MGR-5-FAIL` 單筆只是 `[INFO]`；同一台設備 ≥ 10 筆才判為 `[FAIL]`（系統性問題，如 RADIUS 不可達）。
    - `text-match`：AireOS 沒有 `%` tag 的純文字訊息（如 `Regulatory Domain Mismatch`、`AP Authorization failure`）。
    - `Unclassified`：未收錄的 mnemonic。到該版本的 System Message Guide 查 Explanation 與 Recommended Action，並把結果告訴使用者；若常見，建議新增規則到 `SYSLOG_RULES`。
+   - `未判讀：N 個指令…`：這些指令的輸出沒有產生任何判讀（沒有對應規則），`HEALTHY` **不涵蓋**它們。有這一行時不要說「全部正常」：先自己讀過列出的輸出（大型 `show tech` 只挑與症狀相關的），再告訴使用者哪些是 script 判讀、哪些是人工檢視。偵測靠提示字元（`SW1#show ...`）、`show tech` 的段落標題或單獨一行的指令；貼上時沒帶指令就列不出來。
    - Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 4. **回報**：開頭先寫出設備型號與 OS 版本（取自 `show version` / `show inventory`，沒有就寫 script 的 PLATFORM），再依 script 的「建議從最低的異常層開始處理」排序，交給 `cisco-troubleshoot` 的逐層流程深入。上層症狀常由下層引起（例如 OSPF down 由 L1 flapping 造成），報告時要指出這種因果。建議的下一步只用 read-only 指令（`show`）；`test cable-diagnostics tdr` 這類會讓 link 中斷的測試不要列入。
 5. **修復後驗證**：請使用者先存一份目前的輸出作為基準，並說明 `clear counters` 會清掉所有計數器、經使用者同意後才執行（與 cisco-troubleshoot 的安全規則一致）；等待一段時間後，重新貼同一組輸出，再跑一次 script。只有判定為 **HEALTHY** 且原本的 `[FAIL]` 項目都變成 `[ OK ]` / `[RCVD]` 才算修復完成。計數器類（CRC、runts）要確認是「不再增加」，不是只看一次的數字。
@@ -66,6 +67,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - IOS XE 26.1.x System Message Guide 中 severity 5–6 但代表故障的訊息判 `[FAIL]`：`CLIENT_ORCH_LOG ADD_TO_EXCLUSIONLIST_MAC_THEFT_REASON`（client 因 MAC theft 被排除）、`STACKMGR` / `NODE_HDLR` 的 `CHASSIS_REMOVED`（同一 member 之後出現 `CHASSIS_READY` 則為 `[RCVD]`）、`SESSION_MGR SECURITY_VIOLATION`（port 已 error-disabled）、`RADIUS_AUDIT_MESSAGE` 的 `RADIUS_DEAD` / `ALLDEADSERVER`、`CW_LIC ENFORCED_AP`（radio 因授權被關閉）。該指南不含 ILPOWER、EtherChannel、STP、OSPF 等 IOSd 訊息。
 - 9800 的 `SWPORT-4-MAC_CONFLICT`、PMK propagation failed、AP crash、`AAA-3-BADSERVERTYPEERROR` 只有 Cisco Community 佐證（標 `(community)`）；`AP_MSG_THRESHOLD`、`WLC_CONFIG_CHECKER_WARNING` 的 mnemonic 與 severity 依 IOS XE 26.1.x System Message Guide，但該指南只有 `Warning : [chars]`、`config check: [chars]` 範本，字樣依真實 9800-CL 輸出判讀。
 - 完全相同且帶時間戳的 log 行只算一次（`show tech-support` 的 `show history all` 會重複 syslog）；沒有時間戳的相同行仍分開計算。
+- 健康檢查 parser（IOS XE）：`show environment`（風扇、電源、溫度、感測器）、`show processes cpu`、`show switch` / `show chassis`、`show power inline`、`show diagnostic result`。格式依 Catalyst 9300 Command Reference 16.9、Configuring Internal Power Supplies 17.14 與真實 C9300 / C9400 / C9500 / 9800 輸出；感測器 `Minor`、電源 `No Input Power` 或 Pwr `Bad` 判 `[FAIL]`，沒安裝的電源 / 風扇、stack `Provisioned` 判 `[INFO]`。CPU 5 分鐘平均 ≥ 80% 判 `[FAIL]`（經驗值，非原廠門檻），只有 5 秒值高為 `[INFO]`。NX-OS `show environment` 的格式不支援，會列在「未判讀」；stack cable 狀態（`show switch stack-ports`）不判讀。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。
 - `sanitize.py` 依情境（`hostname`、prompt、`Device ID:`、syslog 前綴、`username`、`description` 等）找出名稱，再在全文替換；沒出現在這些情境的名稱（例如只出現在檔名、WLC policy profile 名稱、`show interfaces status` 被截斷的 Name 欄）不會被換掉；`banner` 的內文整段換成 `<removed>`。`admin`、`cisco`、`public` 等通用字只在情境中替換。分享前仍要自己瀏覽一次輸出。
