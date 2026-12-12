@@ -1,4 +1,5 @@
 """Self-test for verify.py. Run: python3 -I tests/test_verify.py (from the skill folder or anywhere)."""
+import json
 import os
 import re
 import sys
@@ -772,11 +773,49 @@ assert "未判讀" not in verify.render(verify.analyze("SW1#show interfaces\n" +
 out = verify.render(verify.analyze("".join("SW1#show platform p%d\nx\n" % i for i in range(20)) + "SW1#show ntp status\nx\n"))
 assert "未判讀：21 個指令" in out and "需人工檢視：show ntp status" in out and "完整清單" in out, out
 
+# Several devices: each is judged on its own output only.
+PO_DOWN = "Port-channel1 is down, line protocol is down (notconnect)\n"
+sw1 = "SW1#show interfaces\n" + PO_DOWN + "SW1#show etherchannel summary\n1      Po1(SD)         LACP\n"
+sw2 = "SW2#show interfaces\n" + PO_DOWN
+assert verify.analyze(sw1 + sw2)["issue_count"] == 0, "the bug: SW1's empty Po1 hid SW2's down Po1"
+r = verify.analyze_all([("", sw1 + sw2)])
+assert [(d["device"], d["issue_count"]) for d in r["devices"]] == [("SW1", 0), ("SW2", 1)], r
+assert r["verdict"] == "ISSUES FOUND" and r["issue_count"] == 1
+DOWN = "*Mar  1 00:0%d:00: %%LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down\n"
+three = "".join("SW%d#show logging\n" % i + DOWN % i for i in range(1, 4))
+assert any(f["source"] == "flap-detector" for f in verify.analyze(three)["findings"])
+r = verify.analyze_all([("", three)])
+assert len(r["devices"]) == 3 and not any(f["source"] == "flap-detector" for d in r["devices"] for f in d["findings"])
+# one device: exactly the single-device result, whatever the prompt form
+same = "SW1#show interfaces\n" + IFUP + "SW1(config)#do show ip interface brief\nSW1#terminal length 0\n"
+assert verify.analyze_all([("", same)]) == verify.analyze(same)
+assert "devices" not in verify.analyze_all([("a", sw2), ("b", sw2.replace("SW2#", "SW2(config)#"))]), "same host"
+xr = "RP/0/RP0/CPU0:R1#show logging\nx\nRP/0/RSP1/CPU0:R1#show version\nx\n"
+assert "devices" not in verify.analyze_all([("", xr)]), "XR node prefix is not the hostname"
+r = verify.analyze_all([("a", "Switch#show interfaces\n" + IFUP), ("b", "Switch#show interfaces\n" + IFUP)])
+assert [d["device"] for d in r["devices"]] == ["Switch", "Switch (2)"], "factory hostname: two devices"
+r = verify.analyze_all([("core1", IFUP), ("core2", "hostname EDGE7\n" + IFUP)])
+assert [d["device"] for d in r["devices"]] == ["core1", "EDGE7"], [d["device"] for d in r["devices"]]
+out = verify.render(verify.analyze_all([("", sw1 + sw2)]))
+assert len(re.findall(r"^VERDICT: ", out, re.M)) == 1 and out.count("VERDICT: ") == 1, out
+assert out.endswith("VERDICT: ISSUES FOUND (1 issue(s), 2 devices)") and "設備：SW2" in out, out
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
 p = subprocess.run([sys.executable, "-I", script], input=b"desc \xa4\xa4\xa4\xe5\n", capture_output=True)
 assert p.returncode == 2, p
+import tempfile  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    paths = []
+    for name, text in (("a.log", sw1), ("b.log", sw2)):
+        paths.append(os.path.join(d, name))
+        with open(paths[-1], "w", encoding="utf-8") as fh:
+            fh.write(text)
+    p = subprocess.run([sys.executable, "-I", script] + paths, capture_output=True, text=True)
+    assert p.returncode == 1 and len(re.findall(r"^VERDICT: ", p.stdout, re.M)) == 1, p
+    p = subprocess.run([sys.executable, "-I", script, "--json"] + paths, capture_output=True, text=True)
+    assert [d["device"] for d in json.loads(p.stdout)["devices"]] == ["SW1", "SW2"], p.stdout
 p = subprocess.run([sys.executable, "-I", script, "/nonexistent/file.txt"], capture_output=True)
 assert p.returncode == 2 and b"Traceback" not in p.stderr, p
 

@@ -78,7 +78,7 @@ Plugin 與這兩種方式不要同時用，以免同一個 skill 載入兩份。
 python3 .claude/skills/cisco-log-verify/scripts/verify.py --json show_logging.txt show_interfaces.txt
 ```
 
-不加 `--json` 時輸出文字報告：重複事件合併為一筆並標出次數，每層最多 30 組，完整清單請用 `--json`（另含 `groups` 摘要）。`--since 24h`（或 `90m`、`7d`）只看輸入中最新時間戳往前該時段的 syslog。不給檔案時讀 stdin。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
+不加 `--json` 時輸出文字報告：重複事件合併為一筆並標出次數，每層最多 30 組，完整清單請用 `--json`（另含 `groups` 摘要）。`--since 24h`（或 `90m`、`7d`）只看輸入中最新時間戳往前該時段的 syslog。不給檔案時讀 stdin。多台設備（多個檔案，或一份輸入裡有不同 hostname 的提示字元）會分開判讀、每台一節，最後一行是整體 `VERDICT`；`--json` 改為 `devices` 清單。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 
 ```
 PLATFORM: IOS / IOS XE
