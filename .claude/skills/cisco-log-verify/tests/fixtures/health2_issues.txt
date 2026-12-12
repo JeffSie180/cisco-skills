@@ -1,0 +1,60 @@
+SW1#show ntp associations
+
+  address         ref clock       st   when   poll reach  delay  offset   disp
+ ~192.0.2.10      .INIT.          16      -   1024     0  0.000   0.000 15937.
+x~192.0.2.11      198.51.100.1     3     41     64   377  1.200 912.300   1.900
+ ~192.0.2.12      198.51.100.1     3     12     64    17  1.100  -0.400   2.000
+ * sys.peer, # selected, + candidate, - outlyer, x falseticker, ~ configured
+SW1#show ntp status
+Clock is unsynchronized, stratum 16, no reference clock
+SW1#show standby brief
+                     P indicates configured to preempt.
+                     |
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Vl10        10   110 P Active  local           unknown         10.0.10.1
+Vl20        20   100   Init    unknown         unknown         10.0.20.1
+Vl30        30   100 P Standby 10.0.30.2       local           10.0.30.1
+SW1#show standby
+Vlan40 - Group 40
+  State is Active
+    2 state changes, last state change 00:10:12
+  Virtual IP address is 10.0.40.1
+  Active router is local
+  Standby router is unknown
+  Priority 110 (configured 110)
+SW1#show ip eigrp neighbors
+EIGRP-IPv4 Neighbors for AS(100)
+H   Address                 Interface              Hold Uptime   SRTT   RTO  Q  Seq
+                                                   (sec)         (ms)       Cnt Num
+0   10.1.1.2                Gi0/0                    13 2w3d        1   100  0  15
+1   10.1.2.2                Gi0/1                    11 00:12:40    0  5000  1  0
+2   10.1.3.2                Gi0/2                    12 00:03:05    4   200  0  22
+SW1#show interfaces trunk
+
+Port        Mode             Encapsulation  Status        Native vlan
+Gi1/0/1     on               802.1q         trunking      1
+Gi1/0/2     on               802.1q         other         1
+Po1         on               802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Gi1/0/1     1-4094
+Gi1/0/2     1-4094
+Po1         10,20
+
+Port        Vlans allowed and active in management domain
+Gi1/0/1     1,10,20
+Gi1/0/2     1,10,20
+Po1         none
+
+Port        Vlans in spanning tree forwarding state and not pruned
+Gi1/0/1     1,10,20
+Gi1/0/2     none
+Po1         none
+WLC1#show ap summary
+Number of APs: 3
+
+AP Name                          Slots AP Model             Ethernet MAC   Radio MAC      CC   RD   IP Address                                State        Location
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+AP-LAB-01                        2     C9105AXI-T           0011.2233.4401 0011.2233.5501 TW   -T   10.20.0.11                                Registered   default location
+AP-LAB-02                        2     C9105AXI-T           0011.2233.4402 0011.2233.5502 TW   -T   10.20.0.12                                Downloading  default location
+AP-LAB-03                        3     C9130AXI-T           0011.2233.4403 0011.2233.5503 TW   -T   2001:db8::13                              Registered   default location
