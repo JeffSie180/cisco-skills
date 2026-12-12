@@ -846,7 +846,7 @@ def parse_health(s, st):
     if m and IF_NAME.match(m.group(1)):
         return _hsrp(m.group(3), m.group(5) or "", "%s group %s" % m.group(1, 2), s)
     m = HSRP_GROUP.match(s)
-    if m and IF_NAME.match(m.group(1)):
+    if m and IF_NAME.match(m.group(1)) and re.match(r"(?:sh\w* stand|$)", st.get("cmd", "")):  # show vrrp looks the same
         st["tbl"], st["hsrp"], st["hsrp_state"] = "hsrp_full", "%s group %s" % m.groups(), ""
         return None
     if tbl == "hsrp_full":

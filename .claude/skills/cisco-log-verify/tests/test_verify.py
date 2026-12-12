@@ -743,6 +743,8 @@ assert r["unparsed"] == [], r["unparsed"]
 r = load("health2_normal.txt")
 assert r["verdict"] == "HEALTHY" and r["unparsed"] == [], verify.render(r)
 assert any("Listen" in f["cause"] and f["status"] == "info" for f in r["findings"])
+r = verify.analyze("SW1#show vrrp\nVlan10 - Group 10\n  State is Master\n")
+assert not r["findings"] and r["unparsed"] == ["show vrrp"], "VRRP blocks are not HSRP"
 assert not verify.analyze("WLC#show ap image\nNumber of APs: 3\n")["findings"], "AP count belongs to show ap summary"
 # a trunk table row must not be read by the other table parsers, and NTP without a table header is not judged
 assert not verify.analyze("Gi1/0/1     on               802.1q         other         1\n")["findings"]
