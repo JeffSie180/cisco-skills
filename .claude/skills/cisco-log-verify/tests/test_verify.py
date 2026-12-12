@@ -735,9 +735,11 @@ assert got == sorted([
     ("standby", "Vlan40 group 40", "HSRP Active，但沒有 Standby router"),
     ("ip eigrp neighbors", "10.1.2.2", "EIGRP 鄰居不回 ACK"),
     ("interfaces trunk", "Gi1/0/2", "Trunk 狀態 other"), ("interfaces trunk", "Po1", "Trunk 上 allowed 的 VLAN 都不存在或未啟用"),
-    ("ap summary", "AP-LAB-02", "AP 狀態 Downloading")]), got
+    ("ap summary", "AP-LAB-02", "AP 狀態 Downloading"), ("wireless stats ap join summary", "AP-LAB-04", "AP Not Joined，最後失敗 Join")]), got
+nj = [f for f in issues(r) if f["object"] == "AP-LAB-04"][0]
+assert "DTLS close alert from peer" in nj["cause"] and "show wireless stats ap mac 0011.2233.5504 join detailed" in nj["next"], nj
 info = " | ".join(f["cause"] for f in r["findings"] if f["status"] == "info")
-for needle in ("reach 17", "uptime 00:03:05", "沒有 VLAN 在 forwarding", "已 join 的 AP：3 台"):
+for needle in ("reach 17", "uptime 00:03:05", "沒有 VLAN 在 forwarding", "已 join 的 AP：3 台", "有 join 紀錄的 AP：4 台"):
     assert needle in info, needle
 assert r["unparsed"] == [], r["unparsed"]
 r = load("health2_normal.txt")
