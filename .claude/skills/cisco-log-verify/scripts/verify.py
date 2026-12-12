@@ -656,6 +656,61 @@ POE_AVAIL = re.compile(r"^Available:\s*([\d.]+)\(w\)\s+Used:\s*([\d.]+)\(w\)\s+R
 DIAG_OVERALL = re.compile(r"^Overall Diagnostic Result(?: for (.+?))?\s*:\s*(\S.*)$", re.I)
 DIAG_TEST = re.compile(r"^\d+\)\s+(\w+)\b:?\s*(?:-+>\s*([.FUIEA]))?$")
 DIAG_PORTS = re.compile(r"^[.FUIEA](?:\s+[.FUIEA])*$")
+IPV4 = r"\d+\.\d+\.\d+\.\d+"
+NTP_HDR = re.compile(r"^address\s+ref clock\s+st\s+when\s+poll\s+reach")
+# shortcut: IOS / IOS XE / IOS XR table only, add NX-OS show ntp peer-status when someone pastes it
+NTP_ROW = re.compile(r"^([*#+x-]?)~?(\S+)\s+\S+\s+\d+\s+\S+\s+\d+\s+(\d+)\s+-?[\d.]+\s+-?[\d.]+\s+-?[\d.]+")
+NTP_STATUS = re.compile(r"^Clock is (synchronized|unsynchronized)", re.I)
+HSRP_HDR = re.compile(r"^Interface\s+Grp\s+Pri\w*\s+P\s+State\b")
+HSRP_ROW = re.compile(r"^(\S+)\s+(\d+)\s+\d+\s+(?:P\s+)?([A-Za-z]+)(?:\s+(\S+)\s+(\S+))?")
+HSRP_GROUP = re.compile(r"^(\S+) - Group (\d+)")  # show standby (full)
+HSRP_STATE = re.compile(r"^State is ([A-Za-z]+)")
+HSRP_NO_STANDBY = re.compile(r"^Standby router is unknown")
+EIGRP_HDR = re.compile(r"^H\s+Address\s+Interface\s+Hold\s+Uptime")
+# shortcut: IPv4 rows only; show ipv6 eigrp neighbors splits the link-local address over two lines
+EIGRP_ROW = re.compile(r"^\d+\s+(" + IPV4 + r")\s+(\S+)\s+\d+\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+\s*$")
+EIGRP_NEW = 3600  # a neighbor up for less than this many seconds may have just flapped
+AP_COUNT = re.compile(r"^Number of APs[ .:]*(\d+)\s*$")
+AP_HDR = re.compile(r"^AP Name\s.*\bState\b")
+MAC_DOT = r"[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}"
+AP_ROW = re.compile(r"^(\S+)\s.*?" + MAC_DOT + r"\s.*?\s(?:" + IPV4 + r"|[0-9a-f]*:[0-9a-f:]+)\s+([A-Za-z][\w-]*)", re.I)
+TRUNK_HDR = re.compile(r"^Port\s+Mode\s+Encapsulation\s+Status\s+Native vlan")
+TRUNK_NX_HDR = re.compile(r"^Port\s+Native\s+Status\s+Port")
+TRUNK_ROW = re.compile(r"^(\S+)\s+\S+\s+\S+\s+([a-z-]+)\s+\d+\s*$")
+TRUNK_NX_ROW = re.compile(r"^(\S+)\s+\d+\s+([a-z-]+)\s+\S+\s*$")
+TRUNK_OK = ("trunking", "trunk-inbndl", "trnk-bndl")
+TRUNK_VLAN_HDR = re.compile(r"^Port\s+Vlans (allowed on trunk|allowed and active in management domain"
+                            r"|in spanning tree forwarding state and not pruned)")
+TRUNK_VLAN_NONE = re.compile(r"^(\S+)\s+none\s*$")
+
+
+def _uptime_s(up):
+    """EIGRP uptime 00:05:12 -> 312; 1d02h, 2w3d, 1y2w -> None (old enough)."""
+    m = re.fullmatch(r"(\d+):(\d+):(\d+)", up)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
+
+
+def _hsrp(state, standby, obj, s):
+    st, src = state.lower(), "show standby"
+    cmds = ["show standby {if}", "show ip interface brief", "show track"]
+    if st == "active" and standby == "unknown":
+        return finding("L3", "issue", src, "HSRP Active，但沒有 Standby router：gateway 備援失效（若本來就只有一台可忽略）",
+                       cmds, s, obj=obj)
+    if st in ("active", "standby"):
+        return finding("L3", "ok", src, "HSRP %s" % state, [], s)
+    if st == "listen":
+        return finding("L3", "info", src, "HSRP Listen（第三台以上的 router，正常）", [], s, obj=obj)
+    if st == "speak":
+        return finding("L3", "info", src, "HSRP Speak：正在選 Active/Standby，稍後再確認", [], s, obj=obj)
+    return finding("L3", "issue", src, "HSRP %s：介面 down、virtual IP 未設定或 tracking shutdown" % state, cmds, s, obj=obj)
+
+
+def parse_health_end(st):
+    """Findings that need the whole output of one command: NTP with no sys.peer."""
+    if st.get("ntp_rows") and not st.get("ntp_sync"):
+        return finding("SYS", "issue", "show ntp associations", "沒有 sys.peer（*）：NTP 未同步，時間戳與憑證驗證可能出錯",
+                       ["show ntp status", "show ntp associations detail"], st["ntp_last"])
+    return None
 
 
 def _env(what, state, obj, s):
@@ -669,7 +724,8 @@ def _env(what, state, obj, s):
 def parse_health(s, st):
     """One line of show environment / processes cpu / switch / power inline / diagnostic result -> finding or None.
     st keeps table context between lines: tbl (current table), diag (unit), test (name)."""
-    for rx, name in ((FAN_TABLE_HDR, "fan"), (SENSOR_HDR, "sensor")):
+    for rx, name in ((FAN_TABLE_HDR, "fan"), (SENSOR_HDR, "sensor"), (NTP_HDR, "ntp"), (HSRP_HDR, "hsrp"),
+                     (EIGRP_HDR, "eigrp"), (AP_HDR, "ap"), (TRUNK_HDR, "trunk"), (TRUNK_NX_HDR, "trunk_nx")):
         if rx.match(s):
             st["tbl"] = name
             return None
@@ -765,6 +821,89 @@ def parse_health(s, st):
         return finding("L1", "issue", "show power inline", "PoE 狀態 %s%s" % (oper, "：供電預算不足或超過 port 上限"
                        if oper.lower().startswith("power-d") else ""),
                        ["show power inline {if} detail", "show power inline"], s, iface=ifn)
+    tbl = st.get("tbl")
+    m = tbl == "ntp" and NTP_ROW.match(s)
+    if m:
+        mark, peer, reach = m.groups()
+        st["ntp_rows"], st["ntp_last"] = True, s
+        src, cmds = "show ntp associations", ["show ntp associations detail", "ping %s" % peer]
+        if mark == "*":
+            st["ntp_sync"] = True
+            return finding("SYS", "ok", src, "NTP 已同步（sys.peer）", [], s, obj=peer)
+        if mark == "x":
+            return finding("SYS", "issue", src, "NTP falseticker：這台 server 的時間和其他來源不一致", cmds, s, obj=peer)
+        if reach == "0":
+            return finding("SYS", "issue", src, "NTP server 無回應（reach 0）：查路由、ACL、UDP 123、NTP 驗證", cmds, s, obj=peer)
+        if reach != "377":
+            return finding("SYS", "info", src, "NTP reach %s：最近 8 次輪詢有漏回應，或剛設定/重開" % reach, [], s, obj=peer)
+        return finding("SYS", "ok", src, "NTP server 有回應", [], s)
+    m = NTP_STATUS.match(s)
+    if m:
+        if m.group(1).lower() == "synchronized":
+            return finding("SYS", "ok", "show ntp status", "NTP 已同步", [], s)
+        return finding("SYS", "issue", "show ntp status", "NTP 未同步", ["show ntp associations"], s)
+    m = tbl == "hsrp" and HSRP_ROW.match(s)
+    if m and IF_NAME.match(m.group(1)):
+        return _hsrp(m.group(3), m.group(5) or "", "%s group %s" % m.group(1, 2), s)
+    m = HSRP_GROUP.match(s)
+    if m and IF_NAME.match(m.group(1)):
+        st["tbl"], st["hsrp"], st["hsrp_state"] = "hsrp_full", "%s group %s" % m.groups(), ""
+        return None
+    if tbl == "hsrp_full":
+        m = HSRP_STATE.match(s)
+        if m:
+            st["hsrp_state"] = m.group(1)
+            return None if m.group(1).lower() == "active" else _hsrp(m.group(1), "", st["hsrp"], s)
+        if st.get("hsrp_state", "").lower() == "active" and s.startswith("Standby router is "):
+            st["hsrp_state"] = ""
+            return _hsrp("Active", "unknown" if HSRP_NO_STANDBY.match(s) else "", st["hsrp"], s)
+    m = tbl == "eigrp" and EIGRP_ROW.match(s)
+    if m:
+        nbr, ifn, up, srtt, rto, q = m.groups()
+        src, cmds = "show ip eigrp neighbors", ["show ip eigrp neighbors detail", "show ip eigrp interfaces detail",
+                                                 "ping %s" % nbr]
+        if srtt == "0" and rto == "5000" or q != "0" and rto == "5000":
+            return finding("L3", "issue", src, "EIGRP 鄰居不回 ACK（SRTT %s、RTO 5000、Q Cnt %s）：單向 link、MTU 或 ACL 擋 unicast"
+                           % (srtt, q), cmds, s, iface=ifn, obj=nbr)
+        if q != "0":
+            return finding("L3", "info", src, "EIGRP Q Cnt %s：再看一次，一直不為 0 就是封包重送卡住" % q, [], s, iface=ifn, obj=nbr)
+        sec = _uptime_s(up)
+        if sec is not None and sec < EIGRP_NEW:
+            return finding("L3", "info", src, "EIGRP 鄰居 uptime %s：剛建立，可能剛 flap" % up, [], s, iface=ifn, obj=nbr)
+        return finding("L3", "ok", src, "EIGRP 鄰居正常", [], s, iface=ifn)
+    m = AP_COUNT.match(s)
+    if m and re.match(r"(?:sh\w* ap summ|$)", st.get("cmd", "")):  # show ap image / join summary print it too
+        return finding("L7", "info", "show ap summary", "已 join 的 AP：%s 台" % m.group(1), [], s)
+    m = tbl == "ap" and AP_ROW.match(s)
+    if m:
+        ap, state = m.groups()
+        if state.lower() == "registered":
+            return finding("L7", "ok", "show ap summary", "AP Registered", [], s)
+        return finding("L7", "issue", "show ap summary", "AP 狀態 %s：尚未完成 join" % state,
+                       ["show wireless stats ap join summary", "show ap name %s config general" % ap], s, obj=ap)
+    m = (tbl == "trunk" and TRUNK_ROW.match(s)) or (tbl == "trunk_nx" and TRUNK_NX_ROW.match(s))
+    if m and IF_NAME.match(m.group(1)):
+        ifn, state = m.groups()
+        if state in TRUNK_OK:
+            return finding("L2", "ok", "show interfaces trunk", "Trunk %s" % state, [], s)
+        return finding("L2", "issue", "show interfaces trunk", "Trunk 狀態 %s" % state,
+                       ["show interfaces {if} switchport", "show interfaces {if} trunk"], s, iface=ifn)
+    m = TRUNK_VLAN_HDR.match(s)
+    if m:
+        st["tbl"], st["trunk_sec"] = "trunk_vlan", m.group(1)
+        return None
+    m = tbl == "trunk_vlan" and TRUNK_VLAN_NONE.match(s)
+    if m and IF_NAME.match(m.group(1)):
+        sec = st["trunk_sec"]
+        if sec.startswith("allowed and active"):
+            return finding("L2", "issue", "show interfaces trunk", "Trunk 上 allowed 的 VLAN 都不存在或未啟用（none）",
+                           ["show vlan brief", "show interfaces {if} trunk"], s, iface=m.group(1))
+        if sec.startswith("in spanning tree"):
+            return finding("L2", "info", "show interfaces trunk",
+                           "沒有 VLAN 在 forwarding：STP 備援 link 會這樣，不是備援 link 就要查 STP/VTP pruning",
+                           ["show spanning-tree interface {if}"], s, iface=m.group(1))
+        return finding("L2", "issue", "show interfaces trunk", "Trunk 沒有 allowed VLAN（none）",
+                       ["show running-config interface {if}"], s, iface=m.group(1))
     return None
 
 
@@ -783,6 +922,9 @@ def parse_show(lines, unparsed=None):
     cmd, cmd_start, cmd_seen, health = "", 0, False, {}
 
     def close_cmd():
+        f = parse_health_end(health)
+        if f:
+            out.append(f)
         if unparsed is not None and cmd and not cmd_seen and len(out) == cmd_start \
                 and not SILENT_OK.match(cmd) and cmd not in unparsed:
             unparsed.append(cmd)
@@ -804,7 +946,8 @@ def parse_show(lines, unparsed=None):
         m = "\b" not in s and SHOW_CMD.match(s)  # a terminal log with backspaces is a command being typed
         if m:
             close_cmd()
-            cmd, cmd_start, cmd_seen, health = re.sub(r"\s+", " ", next(filter(None, m.groups()))).strip(), len(out), False, {}
+            cmd, cmd_start, cmd_seen = re.sub(r"\s+", " ", next(filter(None, m.groups()))).strip(), len(out), False
+            health = {"cmd": cmd}
             continue
         f = parse_health(s, health)
         if f:

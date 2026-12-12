@@ -725,10 +725,33 @@ assert r["verdict"] == "HEALTHY" and r["unparsed"] == [], verify.render(r)
 assert sum("Ready" in f["cause"] for f in r["findings"]) == 3, "show chassis ends with an IP"
 assert any(f["status"] == "info" and "尖峰" in f["cause"] for f in r["findings"])
 
+# NTP / HSRP / EIGRP / trunk / AP summary.
+r = load("health2_issues.txt")
+got = sorted({(f["source"].replace("show ", ""), f["object"], f["cause"].split("：")[0].split("（")[0]) for f in issues(r)})
+assert got == sorted([
+    ("ntp associations", "192.0.2.10", "NTP server 無回應"), ("ntp associations", "192.0.2.11", "NTP falseticker"),
+    ("ntp associations", "", "沒有 sys.peer"), ("ntp status", "", "NTP 未同步"),
+    ("standby", "Vl10 group 10", "HSRP Active，但沒有 Standby router"), ("standby", "Vl20 group 20", "HSRP Init"),
+    ("standby", "Vlan40 group 40", "HSRP Active，但沒有 Standby router"),
+    ("ip eigrp neighbors", "10.1.2.2", "EIGRP 鄰居不回 ACK"),
+    ("interfaces trunk", "Gi1/0/2", "Trunk 狀態 other"), ("interfaces trunk", "Po1", "Trunk 上 allowed 的 VLAN 都不存在或未啟用"),
+    ("ap summary", "AP-LAB-02", "AP 狀態 Downloading")]), got
+info = " | ".join(f["cause"] for f in r["findings"] if f["status"] == "info")
+for needle in ("reach 17", "uptime 00:03:05", "沒有 VLAN 在 forwarding", "已 join 的 AP：3 台"):
+    assert needle in info, needle
+assert r["unparsed"] == [], r["unparsed"]
+r = load("health2_normal.txt")
+assert r["verdict"] == "HEALTHY" and r["unparsed"] == [], verify.render(r)
+assert any("Listen" in f["cause"] and f["status"] == "info" for f in r["findings"])
+assert not verify.analyze("WLC#show ap image\nNumber of APs: 3\n")["findings"], "AP count belongs to show ap summary"
+# a trunk table row must not be read by the other table parsers, and NTP without a table header is not judged
+assert not verify.analyze("Gi1/0/1     on               802.1q         other         1\n")["findings"]
+
 # Commands whose output gave no finding are named, so HEALTHY is not read as "everything was checked".
 IFUP = "GigabitEthernet1/0/1 is up, line protocol is up (connected)\n"
 for text, want in [
-    ("SW1#show interfaces\n" + IFUP + "SW1#show ntp status\nClock is unsynchronized\n", ["show ntp status"]),
+    ("SW1#show interfaces\n" + IFUP + "SW1#show vrrp brief\nVl10  10  100  3609  Y  Init\n", ["show vrrp brief"]),
+    ("SW1#show ntp status\nClock is unsynchronized\n", []),                    # parsed since health parsers part 2
     ("------------------ show vrf ------------------\n\nx\n------------------ show interfaces ------------------\n" + IFUP, ["show vrf"]),
     ("show standby brief\nVl10  10  100 P Init\n", ["show standby brief"]),
     ("RP/0/RP0/CPU0:R1#show bfd session\nx\n(Cisco Controller) >show ap summary\nx\n", ["show bfd session", "show ap summary"]),
