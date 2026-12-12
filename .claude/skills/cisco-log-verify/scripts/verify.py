@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -1486,6 +1487,68 @@ def analyze(text, since=None):
     return result
 
 
+# The device a prompt belongs to: "SW1#show ...", "SW1(config)#show ...", "RP/0/RP0/CPU0:R1#show ...",
+# "(Cisco Controller) >show ...". Only show/terminal commands, so a table header like "Switch#  Role" is not a prompt.
+PROMPT = re.compile(r"^(?:\(([^)]{1,40})\)|([A-Za-z][\w.:/()-]{0,62}?))\s?[#>]\s*(?:sh(?:o|ow)?|term\w*)\s+\S", re.I)
+HOSTNAME_LINE = re.compile(r"^hostname (\S+)\s*$")
+DEFAULT_HOSTS = {"switch", "router", "cisco controller"}  # factory names: two files with them are two devices
+
+
+def _prompt_host(s):
+    m = "\b" not in s and PROMPT.match(s)
+    if not m:
+        return None
+    return re.sub(r"\(config[^)]*\)$", "", m.group(1) or m.group(2)).rsplit(":", 1)[-1] or None
+
+
+def split_devices(inputs):
+    """[(label, text)] -> [(device, text)]. A device starts where the prompt hostname changes; output of the
+    same hostname is joined, also across files, unless the name is a factory default. Output with neither a
+    prompt nor a hostname line names no device: it goes under the key None, labelled by its files."""
+    out = {}  # key -> [name, lines]
+    for n, (label, text) in enumerate(inputs):
+        name, cur, chunks = None, [], []
+        for line in text.splitlines():
+            h = _prompt_host(line.strip())
+            if h and name and h != name:
+                chunks.append((name, cur))
+                cur = []
+            name = h or name
+            cur.append(line)
+        chunks.append((name, cur))
+        for name, lines in chunks:
+            if not name:  # no prompt: a config line
+                name = next((m.group(1) for m in map(HOSTNAME_LINE.match, lines) if m), None)
+            if not name:
+                v = out.setdefault(None, ["", [], []])
+                v[1].extend(lines)
+                v[2].append(label or "stdin")
+                continue
+            out.setdefault((name, n if name.lower() in DEFAULT_HOSTS else None), [name, []])[1].extend(lines)
+    if None in out:
+        v = out.pop(None)
+        out[None] = ["未辨識設備（%s）" % "、".join(dict.fromkeys(v[2])), v[1]]
+    names = {}
+    for v in out.values():  # same label twice (two factory-named devices): number them
+        names[v[0]] = names.get(v[0], 0) + 1
+        if names[v[0]] > 1:
+            v[0] = "%s (%d)" % (v[0], names[v[0]])
+    return [(name, "\n".join(lines)) for name, lines in out.values()]
+
+
+def analyze_all(inputs, since=None):
+    """analyze() for each device. One device: exactly analyze()'s result. More: verdict and issue_count over all,
+    plus "devices", each an analyze() result with its "device" name."""
+    devices = split_devices(inputs)
+    if sum(not name.startswith("未辨識設備") for name, _ in devices) <= 1:  # one device, or none named
+        return analyze("\n".join(t for _, t in inputs), since)
+    rs = [dict(analyze(t, since), device=name) for name, t in devices]
+    issues = sum(r["issue_count"] for r in rs)
+    verdict = ("ISSUES FOUND" if issues else "HEALTHY") if any(r["verdict"] != "NO INPUT" for r in rs) else "NO INPUT"
+    plats = list(dict.fromkeys(p for r in rs for p in r["platforms"]))
+    return {"verdict": verdict, "issue_count": issues, "platforms": plats, "devices": rs}
+
+
 GROUP_KEY = ("status", "layer", "source", "cause", "host", "object")
 STATUS_RANK = {"issue": 0, "recovered": 1, "info": 2, "ok": 3}
 MAX_UNPARSED = 15  # commands named in the text report
@@ -1527,7 +1590,17 @@ def _render_groups(out, gs):
     out.append("")
 
 
-def render(result):
+def render(result, label="VERDICT: "):
+    if "devices" in result:
+        out = []
+        for r in result["devices"]:
+            out += ["=" * 16 + " 設備：%s " % r["device"] + "=" * 16, render(r, "設備判定："), ""]
+        out.append("各設備判定（%d 台）：" % len(result["devices"]))
+        for r in sorted(result["devices"], key=lambda r: -r["issue_count"]):
+            out.append("- %s：%s（%d issue(s)）%s" % (r["device"], r["verdict"], r["issue_count"],
+                                                  "，平台 " + "、".join(r["platforms"]) if r["platforms"] else ""))
+        out.append("VERDICT: %s (%d issue(s), %d devices)" % (result["verdict"], result["issue_count"], len(result["devices"])))
+        return "\n".join(out)
     out = ["PLATFORM: %s" % (", ".join(result["platforms"]) or "unknown"), ""]
     by_layer, history = {}, []
     for fs in group(result["findings"]).values():
@@ -1544,7 +1617,7 @@ def render(result):
         _render_groups(out, history)
     if "since_skipped" in result:
         out.append("--since: 略過 %d 行較舊的 syslog" % result["since_skipped"])
-    out.append("VERDICT: %s (%d issue(s))" % (result["verdict"], result["issue_count"]))
+    out.append("%s%s (%d issue(s))" % (label, result["verdict"], result["issue_count"]))
     if result["unparsed"]:
         # show tech is mostly "show platform ..." internals: list the rest first
         cmds = sorted(result["unparsed"], key=lambda c: c.lower().startswith("show platform"))
@@ -1572,13 +1645,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.files:
-            text = "\n".join(open(p, encoding="utf-8", errors="replace").read() for p in a.files)
+            inputs = [(os.path.splitext(os.path.basename(p))[0], open(p, encoding="utf-8", errors="replace").read())
+                      for p in a.files]
         else:
-            text = sys.stdin.buffer.read().decode("utf-8", "replace")
+            inputs = [("", sys.stdin.buffer.read().decode("utf-8", "replace"))]
     except OSError as e:
         print("cannot read input: %s" % e, file=sys.stderr)
         return 2  # keep exit 1 reserved for ISSUES FOUND
-    result = analyze(text, a.since)
+    result = analyze_all(inputs, a.since)
     print(json.dumps(result, ensure_ascii=False, indent=2) if a.json else render(result))
     return {"HEALTHY": 0, "ISSUES FOUND": 1}.get(result["verdict"], 2)
 
