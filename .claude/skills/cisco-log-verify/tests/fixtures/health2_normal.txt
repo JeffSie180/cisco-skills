@@ -38,3 +38,9 @@ Number of APs: 1
 AP Name                          Slots AP Model             Ethernet MAC   Radio MAC      CC   RD   IP Address                                State        Location
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 AP-LAB-01                        2     C9105AXI-T           0011.2233.4401 0011.2233.5501 TW   -T   10.20.0.11                                Registered   default location
+WLC1#show wireless stats ap join summary
+Number of APs: 1
+
+Base MAC        Ethernet MAC    AP Name                           IP Address                                Status      Last Failure Phase    Last Disconnect Reason
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+0011.2233.5501  0011.2233.4401  AP-LAB-01                         10.20.0.11                                Joined      Run                   Heart beat timer expiry

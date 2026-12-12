@@ -58,3 +58,12 @@ AP Name                          Slots AP Model             Ethernet MAC   Radio
 AP-LAB-01                        2     C9105AXI-T           0011.2233.4401 0011.2233.5501 TW   -T   10.20.0.11                                Registered   default location
 AP-LAB-02                        2     C9105AXI-T           0011.2233.4402 0011.2233.5502 TW   -T   10.20.0.12                                Downloading  default location
 AP-LAB-03                        3     C9130AXI-T           0011.2233.4403 0011.2233.5503 TW   -T   2001:db8::13                              Registered   default location
+WLC1#show wireless stats ap join summary
+Number of APs: 4
+
+Base MAC        Ethernet MAC    AP Name                           IP Address                                Status      Last Failure Phase    Last Disconnect Reason
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+0011.2233.5501  0011.2233.4401  AP-LAB-01                         10.20.0.11                                Joined      Run                   Heart beat timer expiry
+0011.2233.5502  0011.2233.4402  AP-LAB-02                         10.20.0.12                                Joined      Dtls-Handshake        DTLS cert-chain not available
+0011.2233.5503  0011.2233.4403  AP-LAB-03                         2001:db8::13                              Joined
+0011.2233.5504  0011.2233.4404  AP-LAB-04                         10.20.0.14                                Not Joined  Join                  DTLS close alert from peer

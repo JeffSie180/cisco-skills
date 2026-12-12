@@ -674,6 +674,8 @@ AP_COUNT = re.compile(r"^Number of APs[ .:]*(\d+)\s*$")
 AP_HDR = re.compile(r"^AP Name\s.*\bState\b")
 MAC_DOT = r"[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}"
 AP_ROW = re.compile(r"^(\S+)\s.*?" + MAC_DOT + r"\s.*?\s(?:" + IPV4 + r"|[0-9a-f]*:[0-9a-f:]+)\s+([A-Za-z][\w-]*)", re.I)
+AP_JOIN_HDR = re.compile(r"^Base MAC\s+Ethernet MAC\s+AP Name\s+IP Address\s+Status")
+AP_JOIN_ROW = re.compile(r"^(" + MAC_DOT + r")\s+(" + MAC_DOT + r")\s+(\S+)\s+\S+\s+(Joined|Not Joined)\b\s*(.*)$", re.I)
 TRUNK_HDR = re.compile(r"^Port\s+Mode\s+Encapsulation\s+Status\s+Native vlan")
 TRUNK_NX_HDR = re.compile(r"^Port\s+Native\s+Status\s+Port")
 TRUNK_ROW = re.compile(r"^(\S+)\s+\S+\s+\S+\s+([a-z-]+)\s+\d+\s*$")
@@ -725,7 +727,7 @@ def parse_health(s, st):
     """One line of show environment / processes cpu / switch / power inline / diagnostic result -> finding or None.
     st keeps table context between lines: tbl (current table), diag (unit), test (name)."""
     for rx, name in ((FAN_TABLE_HDR, "fan"), (SENSOR_HDR, "sensor"), (NTP_HDR, "ntp"), (HSRP_HDR, "hsrp"),
-                     (EIGRP_HDR, "eigrp"), (AP_HDR, "ap"), (TRUNK_HDR, "trunk"), (TRUNK_NX_HDR, "trunk_nx")):
+                     (EIGRP_HDR, "eigrp"), (AP_HDR, "ap"), (AP_JOIN_HDR, "apjoin"), (TRUNK_HDR, "trunk"), (TRUNK_NX_HDR, "trunk_nx")):
         if rx.match(s):
             st["tbl"] = name
             return None
@@ -874,6 +876,18 @@ def parse_health(s, st):
     m = AP_COUNT.match(s)
     if m and re.match(r"(?:sh\w* ap summ|$)", st.get("cmd", "")):  # show ap image / join summary print it too
         return finding("L7", "info", "show ap summary", "已 join 的 AP：%s 台" % m.group(1), [], s)
+    if m and re.match(r"sh\w* wire\w* stat\w* ap join summ", st.get("cmd", "")):
+        return finding("L7", "info", "show wireless stats ap join summary", "有 join 紀錄的 AP：%s 台" % m.group(1), [], s)
+    m = tbl == "apjoin" and AP_JOIN_ROW.match(s)
+    if m:
+        base, eth, ap, status, rest = m.groups()
+        src = "show wireless stats ap join summary"
+        if status.lower() == "joined":
+            return finding("L7", "ok", src, "AP Joined", [], s)
+        why = "：".join(x for x in re.split(r"\s{2,}", rest.strip()) if x)
+        return finding("L7", "issue", src, "AP Not Joined%s（AP 已移除的話可忽略）" % ("，最後失敗 " + why if why else ""),
+                       ["show wireless stats ap mac %s join detailed" % base,
+                        "show wireless stats ap history mac-address %s" % eth], s, obj=ap)
     m = tbl == "ap" and AP_ROW.match(s)
     if m:
         ap, state = m.groups()
