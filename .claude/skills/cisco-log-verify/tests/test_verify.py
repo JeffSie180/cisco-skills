@@ -794,8 +794,23 @@ xr = "RP/0/RP0/CPU0:R1#show logging\nx\nRP/0/RSP1/CPU0:R1#show version\nx\n"
 assert "devices" not in verify.analyze_all([("", xr)]), "XR node prefix is not the hostname"
 r = verify.analyze_all([("a", "Switch#show interfaces\n" + IFUP), ("b", "Switch#show interfaces\n" + IFUP)])
 assert [d["device"] for d in r["devices"]] == ["Switch", "Switch (2)"], "factory hostname: two devices"
-r = verify.analyze_all([("core1", IFUP), ("core2", "hostname EDGE7\n" + IFUP)])
-assert [d["device"] for d in r["devices"]] == ["core1", "EDGE7"], [d["device"] for d in r["devices"]]
+# output with no prompt and no hostname line names no device: alone or with one named device it is that device
+po22 = ("a", "Port-channel22 is down, line protocol is down (notconnect)\n"), ("b", "22     Po22(SD)        LACP\n")
+r = verify.analyze_all(list(po22))
+assert "devices" not in r and r == verify.analyze("\n".join(t for _, t in po22)) and r["issue_count"] == 0, r
+DN = "%LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down\n"
+r = verify.analyze_all([("log1", DN * 2), ("log2", DN * 2)])
+assert "devices" not in r and any(f["source"] == "flap-detector" for f in r["findings"]), "two logs of one switch"
+assert "devices" not in verify.analyze_all([("core1", IFUP), ("core2", "hostname EDGE7\n" + IFUP)])
+r = verify.analyze_all([("x", IFUP), ("a", "hostname EDGE7\n" + IFUP), ("b", "SW9#show interfaces\n" + IFUP), ("y", IFUP)])
+assert [d["device"] for d in r["devices"]] == ["EDGE7", "SW9", "未辨識設備（x、y）"], [d["device"] for d in r["devices"]]
+# a synthetic multi-host fixture: per device, the same issues as one joined run (no cross-device state in it)
+key = lambda f: (f["source"], f["status"], f["cause"], f["object"], f["interface"])
+with open(os.path.join(HERE, "fixtures", "health_issues.txt"), encoding="utf-8") as fh:
+    t = fh.read()
+r = verify.analyze_all([("", t)])
+assert len(r["devices"]) == 2 and sorted(key(f) for d in r["devices"] for f in d["findings"] if f["status"] == "issue") \
+    == sorted(key(f) for f in verify.analyze(t)["findings"] if f["status"] == "issue")
 out = verify.render(verify.analyze_all([("", sw1 + sw2)]))
 assert len(re.findall(r"^VERDICT: ", out, re.M)) == 1 and out.count("VERDICT: ") == 1, out
 assert out.endswith("VERDICT: ISSUES FOUND (1 issue(s), 2 devices)") and "設備：SW2" in out, out

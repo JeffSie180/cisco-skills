@@ -1503,7 +1503,8 @@ def _prompt_host(s):
 
 def split_devices(inputs):
     """[(label, text)] -> [(device, text)]. A device starts where the prompt hostname changes; output of the
-    same hostname is joined, also across files, unless the name is a factory default."""
+    same hostname is joined, also across files, unless the name is a factory default. Output with neither a
+    prompt nor a hostname line names no device: it goes under the key None, labelled by its files."""
     out = {}  # key -> [name, lines]
     for n, (label, text) in enumerate(inputs):
         name, cur, chunks = None, [], []
@@ -1516,10 +1517,17 @@ def split_devices(inputs):
             cur.append(line)
         chunks.append((name, cur))
         for name, lines in chunks:
-            if not name:  # no prompt: a config line, else the file name
+            if not name:  # no prompt: a config line
                 name = next((m.group(1) for m in map(HOSTNAME_LINE.match, lines) if m), None)
-            key = (name or label or "device", n if not name or name.lower() in DEFAULT_HOSTS else None)
-            out.setdefault(key, [name or label or "device %d" % (len(out) + 1), []])[1].extend(lines)
+            if not name:
+                v = out.setdefault(None, ["", [], []])
+                v[1].extend(lines)
+                v[2].append(label or "stdin")
+                continue
+            out.setdefault((name, n if name.lower() in DEFAULT_HOSTS else None), [name, []])[1].extend(lines)
+    if None in out:
+        v = out.pop(None)
+        out[None] = ["未辨識設備（%s）" % "、".join(dict.fromkeys(v[2])), v[1]]
     names = {}
     for v in out.values():  # same label twice (two factory-named devices): number them
         names[v[0]] = names.get(v[0], 0) + 1
@@ -1532,7 +1540,7 @@ def analyze_all(inputs, since=None):
     """analyze() for each device. One device: exactly analyze()'s result. More: verdict and issue_count over all,
     plus "devices", each an analyze() result with its "device" name."""
     devices = split_devices(inputs)
-    if len(devices) == 1:
+    if sum(not name.startswith("未辨識設備") for name, _ in devices) <= 1:  # one device, or none named
         return analyze("\n".join(t for _, t in inputs), since)
     rs = [dict(analyze(t, since), device=name) for name, t in devices]
     issues = sum(r["issue_count"] for r in rs)

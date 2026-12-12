@@ -29,7 +29,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    python3 -I "${CLAUDE_SKILL_DIR}/scripts/verify.py" /path/to/input.txt
    ```
    需要結構化結果時加 `--json`。可一次給多個檔案；不給檔案則讀 stdin。
-   多台設備分開判讀：依提示字元（`SW1#show ...`、`SW1(config)#`、IOS XR `RP/0/RP0/CPU0:R1#`、`(Cisco Controller) >`）的 hostname 切段，同一個 hostname 的輸出（含不同檔案）合併為一台；沒有提示字元時用 `hostname` 設定行，再沒有就用檔名。`Switch`、`Router`、`Cisco Controller` 這類出廠名稱在不同檔案時視為不同設備。只有一台時輸出與過去完全相同；兩台以上時文字報告每台一節（`設備：<名稱>`，結尾是「設備判定」），最後列各設備判定與唯一一行 `VERDICT: <整體> (N issue(s), M devices)`，exit code 依整體判定；`--json` 為 `{verdict, issue_count, platforms, devices: [每台的完整結果 + device]}`。`--since` 以各設備自己最新的時間戳為準。回報時按設備分開說明，不要把不同設備的異常混成同一件事。
+   多台設備分開判讀：依提示字元（`SW1#show ...`、`SW1(config)#`、IOS XR `RP/0/RP0/CPU0:R1#`、`(Cisco Controller) >`）的 hostname 切段，同一個 hostname 的輸出（含不同檔案）合併為一台；沒有提示字元時用 `hostname` 設定行。兩者都沒有的輸出（例如只貼了 `show logging` 內容）不算一台設備：辨識出的設備只有一台或沒有時，所有輸入合在一起判讀，和過去完全相同；有兩台以上時，這些輸出另成一節「未辨識設備（檔名）」。`Switch`、`Router`、`Cisco Controller` 這類出廠名稱在不同檔案時視為不同設備（即使其實是同一台）。只有一台時輸出與過去完全相同；兩台以上時文字報告每台一節（`設備：<名稱>`，結尾是「設備判定」），最後列各設備判定與唯一一行 `VERDICT: <整體> (N issue(s), M devices)`，exit code 依整體判定；`--json` 為 `{verdict, issue_count, platforms, devices: [每台的完整結果 + device]}`。`--since` 以各設備自己最新的時間戳為準。回報時按設備分開說明，不要把不同設備的異常混成同一件事。
    文字報告會把重複事件（同 status / layer / source / cause / 設備 / 物件）合併成一筆，顯示 `(xN)` 次數、第一筆與最後一筆 evidence，`next` 只列一次；每層最多列 30 組（依 FAIL → RCVD → INFO → OK、再依次數排序），其餘以「另有 N 組未列出」帶過。`--json` 保留每一筆 finding，另附 `groups` 摘要。
    大檔（例如數十 MB 的 `show tech-support`）只看文字報告，或加 `--since 24h`（也可 `90m`、`7d`）只判讀最新時間戳往前該時段內的 syslog；不要把 `--json` 整份讀進 context。`--since` 以輸入中最新的時間戳為準（不是現在時間），沒有時間戳的行與 `show` 輸出一律保留，報告會列出略過幾行。
 3. **解讀結果**：
