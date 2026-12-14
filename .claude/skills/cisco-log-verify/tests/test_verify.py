@@ -815,6 +815,17 @@ out = verify.render(verify.analyze_all([("", sw1 + sw2)]))
 assert len(re.findall(r"^VERDICT: ", out, re.M)) == 1 and out.count("VERDICT: ") == 1, out
 assert out.endswith("VERDICT: ISSUES FOUND (1 issue(s), 2 devices)") and "設備：SW2" in out, out
 
+# DHCP snooping (fixtures/dhcp_snooping.log): one line per mnemonic, each with its own cause, none in UNKNOWN.
+# Message text from real Catalyst 9000 logs, or Doc 217055 for the sev 4 lines; MACs synthetic.
+want = [("issue", "rogue DHCP"), ("issue", "option 82"), ("info", "chaddr"), ("info", "binding"),
+        ("issue", "err-disable"), ("issue", "err-disable"), ("issue", "database"), ("info", "severity 6")]
+got = load("dhcp_snooping.log")["findings"]
+assert len(got) == len(want), got
+for f, (status, word) in zip(got, want):
+    assert (f["layer"], f["status"]) == ("L2", status) and word in f["cause"], f
+# Fixes that loosen snooping are named with their risk, never as a bare command to run.
+assert all("先確認" in f["cause"] for f in got[:2]) and not any("ip dhcp snooping information option" in f["cause"] for f in got)
+
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
 script = os.path.join(HERE, "..", "scripts", "verify.py")
