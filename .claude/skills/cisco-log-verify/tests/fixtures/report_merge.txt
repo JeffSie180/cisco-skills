@@ -1,0 +1,22 @@
+LAB-SW1#show version
+Cisco IOS XE Software, Version 17.15.06
+cisco C9300-24T (X86) processor with 1336440K/6147K bytes of memory.
+LAB-SW1#show interfaces GigabitEthernet1/0/7
+GigabitEthernet1/0/7 is up, line protocol is up (connected)
+     12 input errors, 9 CRC, 0 frame, 0 overrun, 0 ignored
+LAB-SW1#show interfaces GigabitEthernet1/0/8
+GigabitEthernet1/0/8 is up, line protocol is up (connected)
+     4 input errors, 4 CRC, 0 frame, 0 overrun, 0 ignored
+LAB-SW1#show etherchannel summary
+31     Po31(SU)        LACP        Gi1/0/11(P)     Gi1/0/12(D)
+32     Po32(SU)        LACP        Gi1/0/13(P)     Gi1/0/14(D)
+LAB-SW1#show logging
+*Jul 29 04:10:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-LAB-01 Mac: 0000.5e00.5301 Session-IP: 192.0.2.31[5256] 192.0.2.5[5246] Disjoined DTLS close alert from peer
+*Jul 29 04:11:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-LAB-02 Mac: 0000.5e00.5302 Session-IP: 192.0.2.32[5256] 192.0.2.5[5246] Disjoined DTLS close alert from peer
+*Jul 29 04:12:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-LAB-03 Mac: 0000.5e00.5303 Session-IP: 192.0.2.33[5256] 192.0.2.5[5246] Disjoined DTLS close alert from peer
+*Jul 29 04:13:41.605: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/0: wncd: AP Event: AP Name: AP-LAB-03 Mac: 0000.5e00.5303 Session-IP: 192.0.2.33[5256] 192.0.2.5[5246] Disjoined DTLS close alert from peer
+*Jul 29 05:00:01.000: %SW_MATM-4-MACFLAP_NOTIF: Host 0000.5e00.53aa in vlan 10 is flapping between port Gi1/0/1 and port Gi1/0/2
+*Jul 29 05:00:02.000: %SW_MATM-4-MACFLAP_NOTIF: Host 0000.5e00.53bb in vlan 10 is flapping between port Gi1/0/3 and port Gi1/0/4
+*Jul 29 05:01:00.000: %SWPORT-4-MAC_CONFLICT: Dot1x Client MAC 0000.5e00.53cc conflicted with wired client on port Gi1/0/9
+LAB-SW1#show logging onboard switch active status
+07/20/2026 13:15:41 %IOSXE-2-DIAGNOSTICS_FAILED :  >254 LAST  Diagnostics Thermal failed

@@ -879,10 +879,25 @@ assert verify.device_info("  NXOS: version 10.4(3)\n  cisco Nexus9000 C93180YC-F
 md = verify.render_report(cmp(caps("SW1", [10]) + "\n" + caps("SW2", [1]),
                               caps("SW1", [10]) + "\n" + caps("SW2", [3]) + "\n" + SHOWVER))
 assert md.startswith("# 網路設備巡檢報告") and "| SW1 | 未提供 | 未提供 | 正常（已判讀部分） | 0 | 0 |" in md, md
-assert "| SW2 | C9300-24T | 17.15.06 | 需處理 | 2 | 2 |" in md and "### 與基準比較" in md, md
+assert "| SW2 | C9300-24T | 17.15.06 | 需處理 | 1 | 2 |" in md and "### 與基準比較" in md, md
+assert "GigabitEthernet1/0/1（input errors：基準 1 → 現在 3（+2），仍在增加、CRC：基準 1 → 現在 3（+2），仍在增加）" in md, md
 assert "累計值" not in md  # a baseline was given
 md = verify.render_report(verify.analyze_all([("a", caps("SW1", [10]) + "\n" + "Dec  7 10:00:00: %SYS-2-MALLOCFAIL: a|b")]))
 assert "累計值" in md and "未判讀：" not in md and verify._md("a|b") == "a\\|b", md
+# The same problem at many places is one row: APs, MACFLAP ports, Port-channels, and every error counter.
+r = load("report_merge.txt")
+r["device"] = "LAB-SW1"
+md = verify.render_report(r)
+rows = [l for l in md.splitlines() if re.match(r"\| L\d", l)]
+assert len(rows) == 5 and "| LAB-SW1 | C9300-24T | 17.15.06 | 需處理 | 5 |" in md, md
+assert "| Po31（Gi1/0/12 down）、Po32（Gi1/0/14 down） | 2 | Port-channel 部分成員未 bundle | `show etherchannel <介面> detail`" in md, md
+assert "GigabitEthernet1/0/7（input errors 12、CRC 9）、GigabitEthernet1/0/8（input errors 4、CRC 4） | 2 個介面" in md, md
+assert "`show interfaces <介面> counters errors`" in md and "clear counters，" not in md, md
+assert "| Gi1/0/1、Gi1/0/3 | 2 |" in md and "0000.5e00.5301、0000.5e00.5302、0000.5e00.5303 | 4 |" in md, md
+# Engineer-only tags stay in the rules (CI review) but not in the customer report; OBFL date said once.
+assert not re.search(r"community|經驗值|（）|，）|；）", md), md
+assert "- 07/20/2026：硬體診斷失敗" in md and "用下列指令" not in md, md
+assert verify._plain("a（CBS，community 佐證）") == "a（CBS）" and verify._plain("x（經驗值）；y (community)") == "x；y"
 # DHCP snooping (fixtures/dhcp_snooping.log): one line per mnemonic, each with its own cause, none in UNKNOWN.
 # Message text from real Catalyst 9000 logs, or Doc 217055 for the sev 4 lines; MACs synthetic.
 want = [("issue", "rogue DHCP"), ("issue", "option 82"), ("info", "chaddr"), ("info", "binding"),

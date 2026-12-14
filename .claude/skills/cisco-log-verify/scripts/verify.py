@@ -1806,15 +1806,72 @@ def _md(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+def _plain(cause):
+    """Cause text for the customer: drop the source tags meant for engineers (CI review keeps them in the rules)."""
+    cause = re.sub(r"\s*\(community\)|（經驗值）|經驗值；?", "", cause)
+    return re.sub(r"[，、]\s*community 佐證", "", cause)
+
+
+MAX_PLACES = 8  # locations named in one report row
+DETAIL_AFTER_COLON = {"show etherchannel summary"}  # cause = problem：this place's members, merged on the problem
+
+
+def _report_rows(r):
+    """Current problems as report rows: the same problem at many places (APs, ports) is one row, and all error
+    counters of one layer are one row listing each interface with its values. Sorted by layer, then events."""
+    rows = {}
+    for fs in group(r["findings"]).values():
+        f = fs[0]
+        if f["status"] != "issue" or OBFL.match(f["evidence"]):
+            continue
+        kind = "counter" if "counter" in f else f["cause"].split("：")[0] if f["source"] in DETAIL_AFTER_COLON \
+            else f["cause"]
+        key = (f["layer"], f["source"], f["host"], kind)
+        rows.setdefault(key, []).append(fs)
+    out = []
+    for (layer, source, host, kind), gss in rows.items():
+        places = {}
+        for fs in gss:
+            f = fs[0]
+            place = " ".join(x for x in (host, f["object"]) if x)
+            if kind == "counter":  # keep compare()'s baseline delta, drop the clear-counters advice
+                text = f["cause"].split("（先存")[0].split("；")[0].replace(" = ", " ")
+                places.setdefault(place, []).append((f["value"], text))
+            elif kind != f["cause"]:  # the merged-away detail goes with its place
+                places.setdefault("%s（%s）" % (place, f["cause"].split("：", 1)[1]), []).append((len(fs), ""))
+            else:
+                places.setdefault(place, []).append((len(fs), ""))
+        if kind == "counter":
+            tail = _counter_issue(gss[0][0]["counter"], 0)[1].split("；", 1)[-1].rstrip("）")
+            cause = "介面錯誤計數器非零：" + tail  # 說明 explains cumulative counters
+            order = sorted(places, key=lambda p: -max(v for v, _ in places[p]))
+            labels = ["%s（%s）" % (p, "、".join(t for _, t in places[p])) for p in order]
+            count = "%d 個介面" % len(places)
+            ph = "<介面>"
+        else:
+            cause, labels = kind, [p for p in places if p]
+            count = str(sum(len(fs) for fs in gss))
+            ph = "<MAC>" if all(MAC.fullmatch(p) for p in labels) else \
+                "<介面>" if all(fs[0]["interface"] for fs in gss) else "<位置>"
+        if len(labels) > MAX_PLACES:
+            labels = labels[:MAX_PLACES] + ["等共 %d 處" % len(labels)]
+        nxt = []
+        for fs in gss:  # one place: its own commands; several: the object becomes a placeholder
+            for c in fs[0]["next"]:
+                if len(places) > 1 and fs[0]["object"]:
+                    c = c.replace(fs[0]["object"], ph)
+                if c not in nxt:
+                    nxt.append(c)
+        out.append({"layer": layer, "source": source, "places": labels, "count": count, "cause": _plain(cause),
+                    "next": nxt[:4], "events": sum(len(fs) for fs in gss)})
+    return sorted(out, key=lambda x: (LAYER_ORDER.index(x["layer"]), -x["events"]))
+
+
 def render_report(result):
     """Markdown inspection report for the customer: overview table, then each device's issues with read-only
     commands to check. Keeps the caveats of the text report: unjudged output, OBFL history, cumulative counters."""
     devs = _devices(result)
-
-    def live(r):  # current problems, one per group (the same event repeated is one item)
-        gs = [fs for fs in group(r["findings"]).values()
-              if fs[0]["status"] == "issue" and not OBFL.match(fs[0]["evidence"])]
-        return sorted(gs, key=lambda fs: (LAYER_ORDER.index(fs[0]["layer"]), -len(fs)))
+    live = _report_rows
     out = ["# 網路設備巡檢報告", "", "## 總覽", "",
            "| 設備 | 型號 | OS 版本 | 判定 | 需處理項目 | 事件數 |", "|---|---|---|---|---|---|"]
     verdict = {"HEALTHY": "正常（已判讀部分）", "ISSUES FOUND": "需處理", "NO INPUT": "無可判讀輸出"}
@@ -1834,11 +1891,10 @@ def render_report(result):
         items = live(r)
         if items:
             out += ["### 需處理", "", "| 層 | 項目 | 位置 | 次數 | 說明 | 建議檢查指令 |", "|---|---|---|---|---|---|"]
-            for fs in items[:MAX_GROUPS]:
-                f = fs[0]
-                out.append("| %s | %s | %s | %d | %s | %s |" % (
-                    LAYER_NAME[f["layer"]], _md(f["source"]), _md(" ".join(x for x in (f["host"], f["object"]) if x)),
-                    len(fs), _md(f["cause"]), "<br>".join("`%s`" % _md(c) for c in f["next"])))
+            for x in items[:MAX_GROUPS]:
+                out.append("| %s | %s | %s | %s | %s | %s |" % (
+                    LAYER_NAME[x["layer"]], _md(x["source"]), "、".join(_md(p) for p in x["places"]),
+                    x["count"], _md(x["cause"]), "<br>".join("`%s`" % _md(c) for c in x["next"])))
             if len(items) > MAX_GROUPS:
                 out += ["", "另有 %d 項未列出（依層與次數排序後的其餘項目），完整清單見文字報告或 `--json`。" % (
                     len(items) - MAX_GROUPS)]
@@ -1851,7 +1907,9 @@ def render_report(result):
         if hist:
             out += ["", "### OBFL 歷史紀錄", "",
                     "以下是設備內建的歷史紀錄（`show logging onboard`），可能是很久以前的事件，不代表目前故障，請現場確認："]
-            out += ["- %s：%s（%d 筆）" % (_md(fs[0]["evidence"][:10]), _md(fs[0]["cause"]), len(fs)) for fs in hist]
+            out += ["- %s：%s（%d 筆）" % (_md(fs[0]["evidence"][:10]),
+                                         _md(_plain(re.sub(r"^OBFL 歷史紀錄（[^）]*）：|；用下列指令確認現況", "", fs[0]["cause"]))), len(fs))
+                    for fs in hist]
         b = r.get("baseline")
         if b:
             out += ["", "### 與基準比較", ""]
