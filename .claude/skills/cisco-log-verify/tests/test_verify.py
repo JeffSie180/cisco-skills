@@ -815,6 +815,74 @@ out = verify.render(verify.analyze_all([("", sw1 + sw2)]))
 assert len(re.findall(r"^VERDICT: ", out, re.M)) == 1 and out.count("VERDICT: ") == 1, out
 assert out.endswith("VERDICT: ISSUES FOUND (1 issue(s), 2 devices)") and "設備：SW2" in out, out
 
+# --baseline: error counters are cumulative, so the after capture is judged on what changed since the baseline.
+def caps(host, crc, log=""):
+    """IOS show interfaces for Gi1/0/1..n with the given CRC values (None: interface not in the capture)."""
+    out = []
+    for i, c in enumerate(crc, 1):
+        if c is not None:
+            out += ["%s#show interfaces GigabitEthernet1/0/%d" % (host, i),
+                    "GigabitEthernet1/0/%d is up, line protocol is up (connected)" % i,
+                    "     %d input errors, %d CRC, 0 frame, 0 overrun, 0 ignored" % (c, c)]
+    return "\n".join(out + ([log] if log else []))
+def cmp(before, after):
+    return verify.compare(verify.analyze_all([("a", after)]), verify.analyze_all([("b", before)]))
+def crc_status(r, ifn):
+    return {f["status"] for f in r["findings"] if f.get("counter") == "CRC" and f["interface"] == ifn}
+LINK = "Dec  7 10:00:00: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/9, changed state to down"
+LINK2 = "Dec  8 09:00:00: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/8, changed state to down"
+r = cmp(caps("SW1", [10, 0, 7, None, 3], LINK), caps("SW1", [10, 5, 4, 2, 0], LINK + "\n" + LINK2))
+assert crc_status(r, "GigabitEthernet1/0/1") == {"ok"}                      # unchanged
+assert crc_status(r, "GigabitEthernet1/0/2") == {"issue"}                   # 0 -> 5, interface was covered
+assert crc_status(r, "GigabitEthernet1/0/3") == {"issue"}                   # 7 -> 4: cleared, then new errors
+assert crc_status(r, "GigabitEthernet1/0/4") == {"issue"}                   # not in the baseline
+causes_ = " ".join(f["cause"] for f in r["findings"])
+assert "基準 0 → 現在 5（+5）" in causes_ and "比基準 7 少" in causes_ and "無法比較" in causes_, causes_
+old = [f for f in r["findings"] if "1/0/9" in f["interface"] and f["source"].startswith("%LINK")]
+new = [f for f in r["findings"] if "1/0/8" in f["interface"] and f["source"].startswith("%LINK")]
+assert old[0]["status"] == "info" and new[0]["status"] == "issue", (old, new)  # same log line in the baseline is old
+b = r["baseline"]
+assert [f["object"] for f in b["resolved"]] == ["GigabitEthernet1/0/5"] * 2, b   # CRC and input errors back to 0
+assert (b["counters_flat"], b["counters_up"], b["counters_uncompared"]) == (2, 4, 2), b
+assert [f["object"] for f in b["new"]] == ["GigabitEthernet1/0/8"], b["new"]
+assert "## 與基準比較" in verify.render(r)
+# Without the baseline, every non-zero counter is an issue; with an unchanged one the verdict is HEALTHY.
+assert verify.analyze_all([("a", caps("SW1", [10]))])["verdict"] == "ISSUES FOUND"
+assert cmp(caps("SW1", [10]), caps("SW1", [10]))["verdict"] == "HEALTHY"
+# A port that flapped before the fix: the same down/up lines still in the buffer are old, so no flapping.
+FLAP = "\n".join("Dec  7 10:0%d:0%d: %%LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to %s" % (i, j, st)
+                 for i in range(3) for j, st in enumerate(("down", "up")))
+assert any(f["source"] == "flap-detector" for f in verify.analyze(FLAP)["findings"])
+r = cmp(FLAP, FLAP)
+assert r["verdict"] == "HEALTHY" and not any(f["source"] == "flap-detector" for f in r["findings"]), r
+r = cmp(FLAP, FLAP + "\n" + FLAP.replace("Dec  7", "Dec  8"))  # flapped again after the fix
+assert ["down 3 次" in f["cause"] for f in r["findings"] if f["source"] == "flap-detector"] == [True], r
+# Two devices: matched by name; one improved, one did not; a device only in the baseline is named.
+r = cmp(caps("SW1", [10]) + "\n" + caps("SW2", [10]) + "\n" + caps("SW3", [1]),
+        caps("SW1", [10]) + "\n" + caps("SW2", [12]))
+assert [(d["device"], d["verdict"]) for d in r["devices"]] == [("SW1", "HEALTHY"), ("SW2", "ISSUES FOUND")], r
+assert r["verdict"] == "ISSUES FOUND" and r["issue_count"] == 2 and r["baseline_only"] == ["SW3"], r
+r = cmp(caps("SW1", [1]) + "\n" + caps("SW2", [1]), caps("SW1", [1]) + "\n" + caps("SW9", [1]))
+assert r["devices"][1]["baseline"] == {"missing": True} and r["devices"][1]["verdict"] == "ISSUES FOUND", r
+
+# device_info: from show version only; a neighbor's version in show cdp neighbors detail does not count.
+SHOWVER = ("Cisco IOS XE Software, Version 17.15.06\n"
+           "cisco C9300-24T (X86) processor with 1336440K/6147K bytes of memory.\n")
+CDP = "Version :\nCisco IOS Software [Dublin], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.12.4, RELEASE\n"
+assert verify.device_info(SHOWVER + CDP) == ("C9300-24T", "17.15.06")
+assert verify.device_info(CDP) == ("", "")
+assert verify.device_info(CDP + SHOWVER) == ("C9300-24T", "17.15.06")  # a neighbor's version printed first
+assert verify.device_info("  NXOS: version 10.4(3)\n  cisco Nexus9000 C93180YC-FX Chassis\n") == \
+    ("Nexus9000 C93180YC-FX", "10.4(3)")
+
+# --report: Markdown for the customer, one row per device, caveats kept, table cells escaped.
+md = verify.render_report(cmp(caps("SW1", [10]) + "\n" + caps("SW2", [1]),
+                              caps("SW1", [10]) + "\n" + caps("SW2", [3]) + "\n" + SHOWVER))
+assert md.startswith("# 網路設備巡檢報告") and "| SW1 | 未提供 | 未提供 | 正常（已判讀部分） | 0 | 0 |" in md, md
+assert "| SW2 | C9300-24T | 17.15.06 | 需處理 | 2 | 2 |" in md and "### 與基準比較" in md, md
+assert "累計值" not in md  # a baseline was given
+md = verify.render_report(verify.analyze_all([("a", caps("SW1", [10]) + "\n" + "Dec  7 10:00:00: %SYS-2-MALLOCFAIL: a|b")]))
+assert "累計值" in md and "未判讀：" not in md and verify._md("a|b") == "a\\|b", md
 # DHCP snooping (fixtures/dhcp_snooping.log): one line per mnemonic, each with its own cause, none in UNKNOWN.
 # Message text from real Catalyst 9000 logs, or Doc 217055 for the sev 4 lines; MACs synthetic.
 want = [("issue", "rogue DHCP"), ("issue", "option 82"), ("info", "chaddr"), ("info", "binding"),
@@ -842,6 +910,25 @@ with tempfile.TemporaryDirectory() as d:
     assert p.returncode == 1 and len(re.findall(r"^VERDICT: ", p.stdout, re.M)) == 1, p
     p = subprocess.run([sys.executable, "-I", script, "--json"] + paths, capture_output=True, text=True)
     assert [d["device"] for d in json.loads(p.stdout)["devices"]] == ["SW1", "SW2"], p.stdout
+    with open(paths[0], "w", encoding="utf-8") as fh:
+        fh.write(caps("SW1", [10]))
+    p = subprocess.run([sys.executable, "-I", script, paths[0], "--baseline", paths[0]], capture_output=True, text=True)
+    assert p.returncode == 0 and "與基準相同" in p.stdout, p                  # unchanged counter: HEALTHY
+    p = subprocess.run([sys.executable, "-I", script, "--report", paths[0]], capture_output=True, text=True)
+    assert p.returncode == 1 and p.stdout.startswith("# 網路設備巡檢報告"), p
+# fixtures/baseline_before.txt -> baseline_after.txt: SW1 fixed (CRC flat, old flapping lines, Gi1/0/3 back up),
+# SW2 still taking CRC errors.
+fx = lambda n: os.path.join(HERE, "fixtures", n)
+p = subprocess.run([sys.executable, "-I", script, "--json", fx("baseline_after.txt"), "--baseline", fx("baseline_before.txt")],
+                   capture_output=True, text=True)
+r = json.loads(p.stdout)
+assert p.returncode == 1 and [(d["device"], d["verdict"]) for d in r["devices"]] == \
+    [("SW1", "HEALTHY"), ("SW2", "ISSUES FOUND")], p.stdout[:500]
+assert [f["object"] for f in r["devices"][0]["baseline"]["resolved"]] == ["GigabitEthernet1/0/3"], r["devices"][0]["baseline"]
+assert any("基準 40 → 現在 95（+55）" in f["cause"] for f in r["devices"][1]["findings"])
+p = subprocess.run([sys.executable, "-I", script, "--report", fx("baseline_after.txt"), "--baseline", fx("baseline_before.txt")],
+                   capture_output=True, text=True)
+assert "| SW1 | C9300-24T | 17.15.06 | 正常（已判讀部分） | 0 | 0 |" in p.stdout and "### 與基準比較" in p.stdout, p.stdout
 p = subprocess.run([sys.executable, "-I", script, "/nonexistent/file.txt"], capture_output=True)
 assert p.returncode == 2 and b"Traceback" not in p.stderr, p
 

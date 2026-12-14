@@ -28,7 +28,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    ```bash
    python3 -I "${CLAUDE_SKILL_DIR}/scripts/verify.py" /path/to/input.txt
    ```
-   需要結構化結果時加 `--json`。可一次給多個檔案；不給檔案則讀 stdin。
+   需要結構化結果時加 `--json`；要交給客戶的巡檢報告加 `--report`（Markdown：總覽表列每台設備的型號、OS 版本、判定與需處理項目數，再列各設備的異常、建議的唯讀指令、OBFL 歷史紀錄、未判讀提示；型號與版本只取自設備自己的 `show version`，沒有就寫「未提供」）。報告直接給使用者，不要自行改寫判定或刪掉說明段落。可一次給多個檔案；不給檔案則讀 stdin。
    多台設備分開判讀：依提示字元（`SW1#show ...`、`SW1(config)#`、IOS XR `RP/0/RP0/CPU0:R1#`、`(Cisco Controller) >`）的 hostname 切段，同一個 hostname 的輸出（含不同檔案）合併為一台；沒有提示字元時用 `hostname` 設定行。兩者都沒有的輸出（例如只貼了 `show logging` 內容）不算一台設備：辨識出的設備只有一台或沒有時，所有輸入合在一起判讀，和過去完全相同；有兩台以上時，這些輸出另成一節「未辨識設備（檔名）」。`Switch`、`Router`、`Cisco Controller` 這類出廠名稱在不同檔案時視為不同設備（即使其實是同一台）。只有一台時輸出與過去完全相同；兩台以上時文字報告每台一節（`設備：<名稱>`，結尾是「設備判定」），最後列各設備判定與唯一一行 `VERDICT: <整體> (N issue(s), M devices)`，exit code 依整體判定；`--json` 為 `{verdict, issue_count, platforms, devices: [每台的完整結果 + device]}`。`--since` 以各設備自己最新的時間戳為準。回報時按設備分開說明，不要把不同設備的異常混成同一件事。
    文字報告會把重複事件（同 status / layer / source / cause / 設備 / 物件）合併成一筆，顯示 `(xN)` 次數、第一筆與最後一筆 evidence，`next` 只列一次；每層最多列 30 組（依 FAIL → RCVD → INFO → OK、再依次數排序），其餘以「另有 N 組未列出」帶過。`--json` 保留每一筆 finding，另附 `groups` 摘要。
    大檔（例如數十 MB 的 `show tech-support`）只看文字報告，或加 `--since 24h`（也可 `90m`、`7d`）只判讀最新時間戳往前該時段內的 syslog；不要把 `--json` 整份讀進 context。`--since` 以輸入中最新的時間戳為準（不是現在時間），沒有時間戳的行與 `show` 輸出一律保留，報告會列出略過幾行。
@@ -45,7 +45,11 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
    - `未判讀：N 個指令…`：這些指令的輸出沒有產生任何判讀（沒有對應規則），`HEALTHY` **不涵蓋**它們。有這一行時不要說「全部正常」：先自己讀過列出的輸出（大型 `show tech` 只挑與症狀相關的），再告訴使用者哪些是 script 判讀、哪些是人工檢視。偵測靠提示字元（`SW1#show ...`）、`show tech` 的段落標題或單獨一行的指令；貼上時沒帶指令就列不出來。
    - Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 4. **回報**：開頭先寫出設備型號與 OS 版本（取自 `show version` / `show inventory`，沒有就寫 script 的 PLATFORM），再依 script 的「建議從最低的異常層開始處理」排序，交給 `cisco-troubleshoot` 的逐層流程深入。上層症狀常由下層引起（例如 OSPF down 由 L1 flapping 造成），報告時要指出這種因果。建議的下一步只用 read-only 指令（`show`）；`test cable-diagnostics tdr` 這類會讓 link 中斷的測試不要列入。
-5. **修復後驗證**：請使用者先存一份目前的輸出作為基準，並說明 `clear counters` 會清掉所有計數器、經使用者同意後才執行（與 cisco-troubleshoot 的安全規則一致）；等待一段時間後，重新貼同一組輸出，再跑一次 script。只有判定為 **HEALTHY** 且原本的 `[FAIL]` 項目都變成 `[ OK ]` / `[RCVD]` 才算修復完成。計數器類（CRC、runts）要確認是「不再增加」，不是只看一次的數字。
+5. **修復後驗證**：請使用者先存一份目前的輸出作為基準（不需要 `clear counters`；若要 clear，先說明它會清掉所有計數器、經使用者同意後才執行，與 cisco-troubleshoot 的安全規則一致）；等待一段時間後，重新收同一組輸出，用 `--baseline` 和基準比較：
+   ```bash
+   python3 -I "${CLAUDE_SKILL_DIR}/scripts/verify.py" after.txt --baseline before.txt
+   ```
+   錯誤計數器（CRC、input errors、discard 等）與基準相同判 `[ OK ]`，增加判 `[FAIL]` 並列出增加量，比基準少表示被 clear 或設備重開、之後又有錯誤，仍判 `[FAIL]`；基準沒有該介面的計數器時無法比較，維持 `[FAIL]`。基準裡已有的同一行 syslog 視為舊事件，判 `[INFO]`。報告最後一節「與基準比較」列出已解決（基準的 `show` 輸出有、現在沒有；syslog 是歷史紀錄，不算已解決）與新出現的項目。多台設備依 hostname 對應，只有一台時不看名稱；只在一邊出現的設備會列出、不比較。只有判定為 **HEALTHY** 且原本的 `[FAIL]` 項目都變成 `[ OK ]` / `[RCVD]` / 舊事件才算修復完成。
 
 ## 限制
 
@@ -73,6 +77,7 @@ description: 驗證 Cisco error log（syslog `%FACILITY-SEVERITY-MNEMONIC`）與
 - 健康檢查 parser 第二批：`show ntp associations` / `show ntp status`（reach 0、falseticker、整張表沒有 `*` sys.peer 判 `[FAIL]`，reach 不是 377 判 `[INFO]`，依 Cisco「Verify NTP Status with the Show NTP Associations Command」）；`show standby brief` / `show standby`（Init、Learn 判 `[FAIL]`，Listen、Speak 判 `[INFO]`，狀態定義依 IOS show standby command reference；Active 但 Standby router 為 unknown 判 `[FAIL]` 是經驗值，只有一台 gateway 的設計可忽略）；`show ip eigrp neighbors`（RTO 5000 且 SRTT 0 或 Q Cnt 不為 0 判 `[FAIL]`，只有 Q Cnt 不為 0 或 uptime 不到 1 小時判 `[INFO]`，依 Troubleshoot EIGRP Common Issues；1 小時為經驗值）；`show interfaces trunk`（Status 不是 trunking / trunk-inbndl，或 active VLAN 為 none 判 `[FAIL]`，forwarding VLAN 為 none 判 `[INFO]`，因為 STP 備援 link 本來就會這樣；皆為經驗值，無原廠判讀文件）；9800 `show ap summary`（State 不是 Registered 判 `[FAIL]`，`Number of APs` 列為 `[INFO]`）。只認得帶表頭的表格；NX-OS `show ntp peer-status`、`show ipv6 eigrp neighbors` 不支援。`show ap summary` 只列出已 join 的 AP，沒 join 的 AP 要看 `show wireless stats ap join summary`：Status `Not Joined` 判 `[FAIL]`，說明帶 Last Failure Phase 與 Last Disconnect Reason（欄位依 9800 Configuration Guide 17.3 範例）。這份統計會保留已移除 AP 的紀錄，回報時請使用者先確認那些 AP 是否還在用。
 - `show etherchannel summary` / NX-OS `show port-channel summary`：成員 `s`、`I`、`D`、`w`、`u` 或 port-channel `D`、`M` 判 `[FAIL]`；沒有任何成員的 port-channel 判 `[INFO]`。
 - 只有 3–4 個大寫字母的 hostname（如 `CORE`）會被當成時區而忽略，導致多台設備的事件可能被混在一起。這只影響同一段輸出裡的 syslog（例如 syslog server 匯出多台設備的 log）；`show tech` 與帶提示字元的輸出會先依設備切開。貼上時沒帶提示字元、也沒有 `hostname` 行的多台設備輸出無法切開。
+- `--baseline`：計數器依介面名稱與計數器名稱對應（`Ethernet1/1` 與 `Eth1/1` 視為同一個），同一份輸入出現多次時取最後一個值。只在一邊辨識出多台設備、另一邊只有一台時，依名稱對不上；`Switch#` 這類出廠名稱跨檔案也對不上。`sanitize.py` 依出現順序編號假值，基準與修復後各自去識別化時，hostname 與 IP 的假值可能不同：介面名稱不變，所以一台設備的計數器比較不受影響，但多台設備會依名稱對不上，含 IP 的舊 log 行也認不出來（維持 `[FAIL]`）。多台設備要比較時，請使用者在自己的電腦上用原檔執行 `--baseline`。舊事件只認完全相同的 log 行，沒有時間戳的 log 可能被誤當成舊事件。
 - `sanitize.py` 依情境（`hostname`、prompt、`Device ID:`、syslog 前綴、`username`、`description` 等）找出名稱，再在全文替換；沒出現在這些情境的名稱（例如只出現在檔名、WLC policy profile 名稱、`show interfaces status` 被截斷的 Name 欄）不會被換掉；`banner` 的內文整段換成 `<removed>`。`admin`、`cisco`、`public` 等通用字只在情境中替換。分享前仍要自己瀏覽一次輸出。
 
 ## 測試
