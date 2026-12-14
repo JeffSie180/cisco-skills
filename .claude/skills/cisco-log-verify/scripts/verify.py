@@ -1297,12 +1297,17 @@ def parse_show(lines, unparsed=None, counters=None):
             out.append(finding("L7", "ok", "show aaa servers", "AAA server UP", [], s))
     close_cmd()
     # show interfaces says "Port-channel22 is down (notconnect)" also when it has no member at all
-    empty = {f["interface"] for f in out if f["source"] == "show etherchannel summary" and f["status"] == "info"}
+    ec = {f["interface"]: f["status"] for f in out if f["source"] == "show etherchannel summary"}
     for f in out:
-        if f["source"] == "show interfaces" and f["status"] == "issue" and PORT_CHANNEL.match(f["interface"] or "") \
-                and re.sub(r"^(?:Port-channel|port-channel)", "Po", f["interface"]) in empty:
-            f["status"], f["next"] = "info", []
-            f["cause"] = "Port-channel 沒有任何成員（未使用的設定）"
+        if f["source"] == "show interfaces" and f["status"] == "issue" and PORT_CHANNEL.match(f["interface"] or ""):
+            po = ec.get(re.sub(r"^(?:Port-channel|port-channel)", "Po", f["interface"]))
+            if po == "info":
+                f["status"], f["next"] = "info", []
+                f["cause"] = "Port-channel 沒有任何成員（未使用的設定）"
+            elif po == "issue" and (f["cause"].startswith("Port-channel down") or f["cause"] == "實體 link down"):
+                # the same down Po, already judged with its members by show etherchannel summary: count it once
+                f["status"], f["next"] = "info", []
+                f["cause"] = "Port-channel down（成員狀況見 show etherchannel summary 的判讀）"
     for f, name, val in crc_found:  # CRC fully explained by stomped CRC: the bad frames came from upstream
         n = stomped.get(_short_if(f["interface"]), 0)
         if name in CRC_LIKE and 0 < val <= n:

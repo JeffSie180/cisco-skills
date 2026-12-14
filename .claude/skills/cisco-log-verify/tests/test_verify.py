@@ -574,6 +574,17 @@ r = verify.analyze(q % (1, "longer than 3 seconds, turning on client throttling"
 assert [f["status"] for f in r["findings"]] == ["recovered", "ok"], verify.render(r)
 r = verify.analyze("Port-channel22 is down, line protocol is down (notconnect)\n22     Po22(SD)         -\n")
 assert [f["status"] for f in r["findings"]] == ["info", "info"], verify.render(r)  # no member: unused, not a fault
+# A down Po with members is judged once, by show etherchannel summary (it names the members); show interfaces
+# alone still reports it, and an err-disabled Po stays its own problem.
+PO23 = "Port-channel23 is down, line protocol is down (notconnect)\n"
+EC23 = "23     Po23(SD)        LACP        Gi1/0/5(D)      Gi1/0/6(D)\n"
+r = verify.analyze(PO23 + EC23)
+assert [(f["source"], f["status"]) for f in r["findings"]] == [
+    ("show interfaces", "info"), ("show etherchannel summary", "issue")] and r["issue_count"] == 1, verify.render(r)
+assert "Gi1/0/5 down" in r["findings"][1]["cause"] and "etherchannel" in r["findings"][0]["cause"], r
+assert verify.analyze(PO23)["issue_count"] == 1
+r = verify.analyze("Port-channel23 is down, line protocol is down (err-disabled)\n" + EC23)
+assert r["issue_count"] == 2, verify.render(r)
 
 # 9800 messages left UNKNOWN on a real 9800-CL show tech, now classified (17.18 System Message Guide, Docs 218395,
 # 221756, 220277, 222539, CSCwc67885; values made up). DOT11_LOG CLIENT_DOT11_ERROR stays UNKNOWN: the 26.1.x guide only says "Error in [chars]".
