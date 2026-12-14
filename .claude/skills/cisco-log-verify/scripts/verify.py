@@ -140,15 +140,17 @@ SYSLOG_RULES = [
      "MAC flapping：同一 MAC 在多個 port 間跳動（L2 loop，或無線 client 在兩個上行方向間漫遊）",
      ["show mac address-table address <mac>", "show spanning-tree"]),
     # DHCP snooping (IOS / IOS XE). Show commands from Doc 217055; message meanings from Cisco Community only (no
-    # message guide read). UNTRUSTED_PORT / NONZERO_GIADDR are FAIL as a judgment call: the packets are dropped.
+    # message guide read), so every cause is tagged (community). UNTRUSTED_PORT / NONZERO_GIADDR are FAIL as a
+    # judgment call: the packets are dropped. Fixes that loosen snooping are named with their risk, not as steps.
     (r"DHCP_SNOOPING", r"DHCP_SNOOPING_UNTRUSTED_PORT", None, "L2", "issue",
      "Untrusted port 收到 DHCP server 封包（OFFER/ACK/NAK）被丟棄：可能有 rogue DHCP server，"
-     "或通往合法 DHCP server 的 uplink 沒設 ip dhcp snooping trust (community)",
+     "或通往合法 DHCP server 的 uplink 沒設 trust；設 trust 會關閉該 port 的 rogue DHCP 防護，"
+     "先確認 port 接的是合法 server 再變更 (community)",
      ["show ip dhcp snooping", "show ip dhcp snooping statistics", "show mac address-table address <mac>"]),
     (r"DHCP_SNOOPING", r"DHCP_SNOOPING_NONZERO_GIADDR", None, "L2", "issue",
      "Untrusted port 收到帶 giaddr 或 option 82 的 DHCP 封包被丟棄，client 可能拿不到 IP："
-     "常見於下游 switch 插入 option 82 或有設備做 relay（經驗值），"
-     "檢查該 port 是否該設 trust，或上游加 ip dhcp snooping information option allow-untrusted (community)",
+     "常見於下游 switch 插入 option 82 或有設備做 relay（經驗值）；"
+     "設 trust 或 allow-untrusted 會放寬該 port 的檢查，先確認下游設備再變更 (community)",
      ["show ip dhcp snooping", "show ip dhcp snooping statistics", "show mac address-table address <mac>"]),
     (r"DHCP_SNOOPING", r"DHCP_SNOOPING_MATCH_MAC_FAIL", None, "L2", "info",
      "DHCP 封包的 chaddr 與來源 MAC 不符被丟棄（ip dhcp snooping verify mac-address）："
@@ -157,12 +159,12 @@ SYSLOG_RULES = [
      "DHCP RELEASE/DECLINE 從 binding 以外的 port 進來被丟棄：client 換 port 時常見，大量出現才需追查 (community)",
      ["show ip dhcp snooping binding"]),
     (r"DHCP_SNOOPING", r"(?:DHCP_SNOOPING_)?(?:ERRDISABLE_WARNING|RATE_LIMIT_EXCEEDED)", None, "L2", "issue",
-     "DHCP 封包超過 ip dhcp snooping limit rate，port 可能被 err-disable",
+     "DHCP 封包超過 ip dhcp snooping limit rate，port 可能被 err-disable (community)",
      ["show ip dhcp snooping", "show interfaces status err-disabled"]),
     (r"DHCP_SNOOPING", r"(?:DHCP_SNOOPING_)?AGENT_OPERATION_FAILED", None, "L2", "issue",
-     "DHCP snooping binding database 寫入/讀取失敗（檢查 URL 與儲存空間）",
+     "DHCP snooping binding database 寫入/讀取失敗（檢查 URL 與儲存空間）(community)",
      ["show ip dhcp snooping database"]),
-    (r"DHCP_SNOOPING", r".*", None, "L2", "issue", "DHCP snooping 告警",
+    (r"DHCP_SNOOPING", r".*", None, "L2", "issue", "DHCP snooping 告警（未收錄的 mnemonic，severity 0-4 才判異常）",
      ["show ip dhcp snooping", "show ip dhcp snooping statistics"]),
     (r"PORT_SECURITY", r".*", None, "L2", "issue", "Port-security 違規",
      ["show port-security interface {if}"]),
