@@ -849,6 +849,14 @@ assert "## 與基準比較" in verify.render(r)
 # Without the baseline, every non-zero counter is an issue; with an unchanged one the verdict is HEALTHY.
 assert verify.analyze_all([("a", caps("SW1", [10]))])["verdict"] == "ISSUES FOUND"
 assert cmp(caps("SW1", [10]), caps("SW1", [10]))["verdict"] == "HEALTHY"
+# A port that flapped before the fix: the same down/up lines still in the buffer are old, so no flapping.
+FLAP = "\n".join("Dec  7 10:0%d:0%d: %%LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to %s" % (i, j, st)
+                 for i in range(3) for j, st in enumerate(("down", "up")))
+assert any(f["source"] == "flap-detector" for f in verify.analyze(FLAP)["findings"])
+r = cmp(FLAP, FLAP)
+assert r["verdict"] == "HEALTHY" and not any(f["source"] == "flap-detector" for f in r["findings"]), r
+r = cmp(FLAP, FLAP + "\n" + FLAP.replace("Dec  7", "Dec  8"))  # flapped again after the fix
+assert ["down 3 次" in f["cause"] for f in r["findings"] if f["source"] == "flap-detector"] == [True], r
 # Two devices: matched by name; one improved, one did not; a device only in the baseline is named.
 r = cmp(caps("SW1", [10]) + "\n" + caps("SW2", [10]) + "\n" + caps("SW3", [1]),
         caps("SW1", [10]) + "\n" + caps("SW2", [12]))
@@ -863,6 +871,7 @@ SHOWVER = ("Cisco IOS XE Software, Version 17.15.06\n"
 CDP = "Version :\nCisco IOS Software [Dublin], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.12.4, RELEASE\n"
 assert verify.device_info(SHOWVER + CDP) == ("C9300-24T", "17.15.06")
 assert verify.device_info(CDP) == ("", "")
+assert verify.device_info(CDP + SHOWVER) == ("C9300-24T", "17.15.06")  # a neighbor's version printed first
 assert verify.device_info("  NXOS: version 10.4(3)\n  cisco Nexus9000 C93180YC-FX Chassis\n") == \
     ("Nexus9000 C93180YC-FX", "10.4(3)")
 

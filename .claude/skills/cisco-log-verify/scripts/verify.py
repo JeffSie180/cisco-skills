@@ -1392,17 +1392,18 @@ SHOW_CLOCK = re.compile(r"^[*.]?(\d{1,2}:\d{2}:\d{2})\.\d+ \S+ [A-Z][a-z]{2} ([A
 
 # show version only: neighbors in show cdp neighbors detail print "Cisco IOS Software ..., Version" too, so an
 # IOS / IOS XE / XR version counts only next to the device's own "cisco <PID> (...) processor" line.
-MODEL = re.compile(r"^\s*cisco (?:(Nexus\S* \S+) [Cc]hassis|(\S+) \([^)]*\) processor)", re.M)
-VERSION = re.compile(r"^(?:Cisco IOS XE Software, Version (\S+)|Cisco IOS XR Software, Version (\S+)"
-                     r"|Cisco IOS Software\b.*?, Version ([^\s,]+)|\s*NXOS: version (\S+))", re.M)
+MODEL = re.compile(r"^[ \t]*cisco (?:(Nexus\S* \S+) [Cc]hassis|(\S+) \([^)]*\) processor)", re.M)
+VERSIONS = [re.compile(r, re.M) for r in (
+    r"^Cisco IOS XE Software, Version (\S+)", r"^Cisco IOS XR Software, Version (\S+)", r"^[ \t]*NXOS: version (\S+)",
+    r"^Cisco IOS Software\b.*?, Version ([^\s,]+)")]
 
 
 def device_info(text):
     """(model, version) from show version, or "" for each one not found."""
     m = MODEL.search(text)
-    v = VERSION.search(text)
-    version = next((g for g in v.groups() if g), "") if v else ""
-    return (m.group(1) or m.group(2)) if m else "", version if m or (v and v.group(4)) else ""
+    v = next((v for v in map(lambda rx: rx.search(text), VERSIONS) if v), None)
+    nx = v is not None and "NXOS" in v.group(0)
+    return (m.group(1) or m.group(2)) if m else "", v.group(1) if v and (m or nx) else ""
 
 
 def detect_platforms(text):
@@ -1582,6 +1583,14 @@ def analyze_all(inputs, since=None):
     return {"verdict": verdict, "issue_count": issues, "platforms": plats, "devices": rs}
 
 
+DETECTORS = ("flap-detector", "topo-detector", "client-auth")
+
+
+def _is_log(f):
+    """A finding read from one log line (syslog or AireOS text), not from show output or a detector."""
+    return f["source"] == "text-match" or bool(match_tag(f["evidence"]))
+
+
 def _devices(result):
     return result["devices"] if "devices" in result else [result]
 
@@ -1614,11 +1623,19 @@ def compare(result, base):
         if b is None:
             r["baseline"] = {"missing": True}
             continue
-        seen = {f["evidence"] for f in b["findings"] if f["severity"] is not None}
-        for f in r["findings"]:
-            if f["status"] == "issue" and f["severity"] is not None and f["evidence"] in seen:
-                # the same syslog line was in the baseline: an old event still in the buffer, not a new one
+        # A log line already in the baseline is an old event still in the buffer, not a new one. The detectors
+        # (flapping, topology change, client auth) counted those lines too, so run them again without them.
+        seen = {f["evidence"] for f in b["findings"] if _is_log(f)}
+        old_ev = [f for f in r["findings"] if _is_log(f) and f["evidence"] in seen]
+        for f in old_ev:
+            if f["status"] in ("issue", "recovered"):
                 f["status"], f["cause"] = "info", "基準已有的舊事件：" + f["cause"]
+        if old_ev:
+            ids = {id(f) for f in old_ev}
+            r["findings"] = [f for f in r["findings"] if f["source"] not in DETECTORS]
+            fresh = [f for f in r["findings"] if id(f) not in ids]
+            r["findings"] += flap_findings(fresh) + topo_findings(fresh) + client_fail_findings(fresh)
+        for f in r["findings"]:
             if "counter" not in f or f["status"] != "issue":
                 continue
             name, v = f["counter"], f["value"]
@@ -1828,7 +1845,7 @@ def render_report(result):
             "- 建議檢查指令都是唯讀的 `show` 指令，不會變更設定。"]
     if counters and not any(r.get("baseline") for r in devs):
         out.append("- 錯誤計數器（CRC、input errors 等）是開機或上次 clear 以來的累計值，非零不代表仍在發生；"
-                   "要確認是否仍在增加，請隔一段時間再收一次，用 `--baseline` 比較。")
+                   "要確認是否仍在增加，需隔一段時間再收一次同樣的輸出比較。")
     return "\n".join(out)
 
 
@@ -1860,6 +1877,8 @@ def main(argv=None):
     result = analyze_all(inputs, a.since)
     if base:
         result = compare(result, analyze_all(base))
+    if a.report and "devices" not in result:  # one device: name it in the report when a prompt or hostname did
+        result["device"] = next((n for n, _ in split_devices(inputs) if not n.startswith("未辨識設備")), None)
     print(json.dumps(result, ensure_ascii=False, indent=2) if a.json else
           render_report(result) if a.report else render(result))
     return {"HEALTHY": 0, "ISSUES FOUND": 1}.get(result["verdict"], 2)
