@@ -931,8 +931,16 @@ SILENT_OK = re.compile(r"^sh\w* (?:run\w*|start\w*|clock|hist\w*|te\w*\S*|log\w*
                        r"|int\w* (?:\S+ )*trans\w*)\b", re.I)
 
 
-def parse_show(lines, unparsed=None):
-    """Findings from show output. unparsed: a list that receives the commands whose output gave no finding."""
+def parse_show(lines, unparsed=None, counters=None):
+    """Findings from show output. unparsed: a list that receives the commands whose output gave no finding.
+    counters: a dict that receives {interface: {counter: value}} for every error counter read, zeros included
+    (the last value wins), so a baseline can tell "0 before" from "not captured"."""
+    counters = {} if counters is None else counters
+
+    def count(ifn, name, val, f=None):
+        counters.setdefault(_short_if(ifn), {})[name] = val
+        if f is not None:
+            f["counter"], f["value"] = name, val
     out = []
     cmd, cmd_start, cmd_seen, health = "", 0, False, {}
 
@@ -1036,6 +1044,7 @@ def parse_show(lines, unparsed=None):
                 for name, val in zip(err_cols, vals):
                     if val == "--":
                         continue
+                    count(m.group(1), name, int(val))
                     if name == "Stomped-CRC":
                         stomped[_short_if(m.group(1))] = int(val)
                         bad = bad or int(val) > 0
@@ -1044,6 +1053,7 @@ def parse_show(lines, unparsed=None):
                         lay, cause = _counter_issue(name, val)
                         f = finding(lay, "issue", "show interface counters errors", cause,
                                     ["show interface {if}", "show interface {if} counters errors"], s, iface=m.group(1))
+                        count(m.group(1), name, int(val), f)
                         out.append(f)
                         crc_found.append((f, name, int(val)))
                 if not bad:
@@ -1053,16 +1063,21 @@ def parse_show(lines, unparsed=None):
         m = STOMPED.match(s)
         if m and current_if:
             stomped[_short_if(current_if)] = int(m.group(1))
+            count(current_if, "Stomped-CRC", int(m.group(1)))
             continue
         for rx, names in COUNTER_RES:
             cm = rx.search(s)
             if cm:
                 for name, val in zip(names, cm.groups()):
+                    if current_if:
+                        count(current_if, name, int(val))
                     if int(val) > 0:
                         lay, cause = _counter_issue(name, val)
                         f = finding(lay, "issue", "show interfaces counters", cause,
                                     ["show interfaces {if} counters errors", "show interfaces {if} | include duplex"],
                                     s, iface=current_if)
+                        if current_if:
+                            count(current_if, name, int(val), f)
                         out.append(f)
                         crc_found.append((f, name, int(val)))
         if DUPLEX_HALF.search(s) and current_if:
@@ -1272,6 +1287,7 @@ def parse_show(lines, unparsed=None):
                                "Stomped CRC = %d：CRC 錯誤源自上游設備；沿流量來源找 FCS-Err 非 stomped 的 port（Doc 216239）" % n,
                                ["show interface counters errors non-zero", "show interface | include Stomped|CRC"],
                                "Stomped CRC %d on %s" % (n, ifn), iface=ifn))
+            count(ifn, "Stomped-CRC", n, out[-1])
     return out
 
 
@@ -1372,6 +1388,21 @@ PLATFORM_HINTS = [(label, re.compile(rx, re.M)) for label, rx in [
 HAS_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}")
 OBFL = re.compile(r"^(\d{2}/\d{2}/\d{4}) \d{2}:\d{2}:\d{2} %")
 SHOW_CLOCK = re.compile(r"^[*.]?(\d{1,2}:\d{2}:\d{2})\.\d+ \S+ [A-Z][a-z]{2} ([A-Z][a-z]{2}) +(\d{1,2}) (\d{4})\s*$")
+
+
+# show version only: neighbors in show cdp neighbors detail print "Cisco IOS Software ..., Version" too, so an
+# IOS / IOS XE / XR version counts only next to the device's own "cisco <PID> (...) processor" line.
+MODEL = re.compile(r"^\s*cisco (?:(Nexus\S* \S+) [Cc]hassis|(\S+) \([^)]*\) processor)", re.M)
+VERSION = re.compile(r"^(?:Cisco IOS XE Software, Version (\S+)|Cisco IOS XR Software, Version (\S+)"
+                     r"|Cisco IOS Software\b.*?, Version ([^\s,]+)|\s*NXOS: version (\S+))", re.M)
+
+
+def device_info(text):
+    """(model, version) from show version, or "" for each one not found."""
+    m = MODEL.search(text)
+    v = VERSION.search(text)
+    version = next((g for g in v.groups() if g), "") if v else ""
+    return (m.group(1) or m.group(2)) if m else "", version if m or (v and v.group(4)) else ""
 
 
 def detect_platforms(text):
@@ -1475,12 +1506,14 @@ def analyze(text, since=None):
                 f["cause"] += "（距擷取時間 %d 天的歷史紀錄，本身不代表目前故障；用下列指令確認現況）" % (now - when).days
     findings = resolve_recovered(findings)
     findings += flap_findings(findings) + topo_findings(findings) + client_fail_findings(findings)
-    unparsed = []
-    findings += parse_show(lines, unparsed)
+    unparsed, counters = [], {}
+    findings += parse_show(lines, unparsed, counters)
     issues = [f for f in findings if f["status"] == "issue"]
     verdict = "NO INPUT" if not findings else ("ISSUES FOUND" if issues else "HEALTHY")
-    result = {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text), "findings": findings,
-              "unparsed": unparsed,
+    model, version = device_info(text)
+    result = {"verdict": verdict, "issue_count": len(issues), "platforms": detect_platforms(text),
+              "model": model, "version": version, "findings": findings,
+              "unparsed": unparsed, "counters": counters,
               "groups": [dict(zip(GROUP_KEY, k), count=len(fs)) for k, fs in group(findings).items()]}
     if since:
         result["since_skipped"] = skipped
@@ -1549,6 +1582,82 @@ def analyze_all(inputs, since=None):
     return {"verdict": verdict, "issue_count": issues, "platforms": plats, "devices": rs}
 
 
+def _devices(result):
+    return result["devices"] if "devices" in result else [result]
+
+
+def _issue_key(f):
+    """Same problem before and after: counts and values in the cause may differ."""
+    return f["layer"], f["source"], f["host"], f["object"], re.sub(r"\d+", "N", f["cause"])
+
+
+def _retotal(r):
+    issues = [f for f in r["findings"] if f["status"] == "issue"]
+    r["issue_count"] = len(issues)
+    if r["verdict"] != "NO INPUT":
+        r["verdict"] = "ISSUES FOUND" if issues else "HEALTHY"
+    r["groups"] = [dict(zip(GROUP_KEY, k), count=len(fs)) for k, fs in group(r["findings"]).items()]
+
+
+def compare(result, base):
+    """Judge result against an earlier capture (base, from analyze_all). Error counters are cumulative: one
+    that did not grow since the baseline becomes ok; one that grew stays an issue with the delta. Each device
+    gets "baseline": issues resolved and new since then. Devices are matched by name (a lone device on both
+    sides is matched whatever its name); a device on one side only is listed, not compared."""
+    after, before = _devices(result), _devices(base)
+    if len(after) == 1 and len(before) == 1:
+        pairs = [(after[0], before[0])]
+    else:
+        by_name = {b.get("device"): b for b in before}
+        pairs = [(r, by_name.get(r.get("device"))) for r in after]
+    for r, b in pairs:
+        if b is None:
+            r["baseline"] = {"missing": True}
+            continue
+        seen = {f["evidence"] for f in b["findings"] if f["severity"] is not None}
+        for f in r["findings"]:
+            if f["status"] == "issue" and f["severity"] is not None and f["evidence"] in seen:
+                # the same syslog line was in the baseline: an old event still in the buffer, not a new one
+                f["status"], f["cause"] = "info", "基準已有的舊事件：" + f["cause"]
+            if "counter" not in f or f["status"] != "issue":
+                continue
+            name, v = f["counter"], f["value"]
+            bv = b.get("counters", {}).get(_short_if(f["interface"]), {}).get(name)
+            if bv is None:
+                f["cause"] += "（基準沒有這個介面的 %s，無法比較）" % name
+            elif v == bv:
+                f["status"], f["next"] = "ok", []
+                f["cause"] = "%s = %d，與基準相同，沒有增加" % (name, v)
+            elif v > bv:
+                f["cause"] = "%s：基準 %d → 現在 %d（+%d），仍在增加；%s" % (
+                    name, bv, v, v - bv, _counter_issue(name, v)[1].split("；", 1)[-1].rstrip("）"))
+            else:
+                f["cause"] = "%s = %d，比基準 %d 少：計數器被 clear 過或設備重開，之後又出現 %d 筆" % (name, v, bv, v)
+        _retotal(r)
+        plain = lambda fs: {_issue_key(f): f for f in fs if f["status"] == "issue" and "counter" not in f}
+        now, old = plain(r["findings"]), plain(b["findings"])
+        # syslog events are history, so only show-output state can be "resolved"
+        resolved = [f for k, f in old.items() if k not in now and f["source"].startswith("show")]
+        for f in b["findings"]:  # a counter back to 0: cleared (or reloaded) and no new errors since
+            if f["status"] == "issue" and "counter" in f \
+                    and r["counters"].get(_short_if(f["interface"]), {}).get(f["counter"]) == 0:
+                resolved.append(dict(f, cause="%s：基準 %d → 現在 0（已 clear，之後沒有新錯誤）" % (f["counter"], f["value"])))
+        cs = [f for f in r["findings"] if "counter" in f and f["status"] in ("issue", "ok")]
+        r["baseline"] = {"resolved": [{k: f[k] for k in ("layer", "source", "object", "cause")} for f in resolved],
+                         "new": [{k: f[k] for k in ("layer", "source", "object", "cause")}
+                                 for k, f in now.items() if k not in old],
+                         "counters_flat": sum("與基準相同" in f["cause"] for f in cs),
+                         "counters_up": sum("仍在增加" in f["cause"] or "比基準" in f["cause"] for f in cs),
+                         "counters_uncompared": sum("無法比較" in f["cause"] for f in cs)}
+    if "devices" in result:
+        result["issue_count"] = sum(r["issue_count"] for r in after)
+        if result["verdict"] != "NO INPUT":
+            result["verdict"] = "ISSUES FOUND" if result["issue_count"] else "HEALTHY"
+    names = {r.get("device") for r in after}
+    result["baseline_only"] = [b["device"] for b in before if len(before) > 1 and b.get("device") not in names]
+    return result
+
+
 GROUP_KEY = ("status", "layer", "source", "cause", "host", "object")
 STATUS_RANK = {"issue": 0, "recovered": 1, "info": 2, "ok": 3}
 MAX_UNPARSED = 15  # commands named in the text report
@@ -1590,11 +1699,29 @@ def _render_groups(out, gs):
     out.append("")
 
 
+def _render_baseline(r):
+    b = r.get("baseline")
+    if b is None:
+        return []
+    if b.get("missing"):
+        return ["## 與基準比較：基準裡沒有這台設備，無法比較", ""]
+    out = ["## 與基準比較",
+           "計數器：%d 個沒有增加、%d 個仍在增加或被 clear 後又出現、%d 個基準沒有無法比較" % (
+               b["counters_flat"], b["counters_up"], b["counters_uncompared"]),
+           "已解決（基準的 show 輸出有、現在沒有）：%d 項" % len(b["resolved"])]
+    out += ["  - %s %s %s — %s" % (f["layer"], f["source"], f["object"], f["cause"]) for f in b["resolved"][:MAX_GROUPS]]
+    out.append("新出現（基準沒有）：%d 項" % len(b["new"]))
+    out += ["  - %s %s %s — %s" % (f["layer"], f["source"], f["object"], f["cause"]) for f in b["new"][:MAX_GROUPS]]
+    return out + [""]
+
+
 def render(result, label="VERDICT: "):
     if "devices" in result:
         out = []
         for r in result["devices"]:
             out += ["=" * 16 + " 設備：%s " % r["device"] + "=" * 16, render(r, "設備判定："), ""]
+        if result.get("baseline_only"):
+            out.append("只出現在基準、這次沒有的設備：%s" % "、".join(result["baseline_only"]))
         out.append("各設備判定（%d 台）：" % len(result["devices"]))
         for r in sorted(result["devices"], key=lambda r: -r["issue_count"]):
             out.append("- %s：%s（%d issue(s)）%s" % (r["device"], r["verdict"], r["issue_count"],
@@ -1617,6 +1744,7 @@ def render(result, label="VERDICT: "):
         _render_groups(out, history)
     if "since_skipped" in result:
         out.append("--since: 略過 %d 行較舊的 syslog" % result["since_skipped"])
+    out += _render_baseline(result)
     out.append("%s%s (%d issue(s))" % (label, result["verdict"], result["issue_count"]))
     if result["unparsed"]:
         # show tech is mostly "show platform ..." internals: list the rest first
@@ -1627,6 +1755,80 @@ def render(result, label="VERDICT: "):
         out.append("建議從最低的異常層開始處理：%s" % LAYER_NAME[lowest])
     elif any(fs[0]["status"] == "issue" for fs in history):
         out.append("異常只出現在 OBFL 歷史紀錄：先用 next 指令確認是否仍存在")
+    return "\n".join(out)
+
+
+def _md(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def render_report(result):
+    """Markdown inspection report for the customer: overview table, then each device's issues with read-only
+    commands to check. Keeps the caveats of the text report: unjudged output, OBFL history, cumulative counters."""
+    devs = _devices(result)
+
+    def live(r):  # current problems, one per group (the same event repeated is one item)
+        gs = [fs for fs in group(r["findings"]).values()
+              if fs[0]["status"] == "issue" and not OBFL.match(fs[0]["evidence"])]
+        return sorted(gs, key=lambda fs: (LAYER_ORDER.index(fs[0]["layer"]), -len(fs)))
+    out = ["# 網路設備巡檢報告", "", "## 總覽", "",
+           "| 設備 | 型號 | OS 版本 | 判定 | 需處理項目 | 事件數 |", "|---|---|---|---|---|---|"]
+    verdict = {"HEALTHY": "正常（已判讀部分）", "ISSUES FOUND": "需處理", "NO INPUT": "無可判讀輸出"}
+    for i, r in enumerate(devs, 1):
+        out.append("| %s | %s | %s | %s | %d | %d |" % (
+            _md(r.get("device") or "設備 %d" % i), _md(r["model"] or "未提供"), _md(r["version"] or "未提供"),
+            verdict[r["verdict"]], len(live(r)), r["issue_count"]))
+    out += ["", "整體判定：**%s**（%d 台設備）" % (verdict[result["verdict"]], len(devs)),
+            "", "「事件數」是同一問題重複出現的總次數，例如同一個 port 的 CRC 或同一類 log 重複出現。"]
+    if result.get("baseline_only"):
+        out.append("只出現在基準、這次沒有的設備：%s" % "、".join(result["baseline_only"]))
+    for i, r in enumerate(devs, 1):
+        out += ["", "## %s" % _md(r.get("device") or "設備 %d" % i), ""]
+        if not r["model"]:
+            out += ["型號與 OS 版本：輸入沒有 `show version`，未提供。", ""]
+        gs = list(group(r["findings"]).values())
+        items = live(r)
+        if items:
+            out += ["### 需處理", "", "| 層 | 項目 | 位置 | 次數 | 說明 | 建議檢查指令 |", "|---|---|---|---|---|---|"]
+            for fs in items[:MAX_GROUPS]:
+                f = fs[0]
+                out.append("| %s | %s | %s | %d | %s | %s |" % (
+                    LAYER_NAME[f["layer"]], _md(f["source"]), _md(" ".join(x for x in (f["host"], f["object"]) if x)),
+                    len(fs), _md(f["cause"]), "<br>".join("`%s`" % _md(c) for c in f["next"])))
+            if len(items) > MAX_GROUPS:
+                out += ["", "另有 %d 項未列出（依層與次數排序後的其餘項目），完整清單見文字報告或 `--json`。" % (
+                    len(items) - MAX_GROUPS)]
+        else:
+            out.append("沒有需處理的項目。")
+        rcvd = sum(len(fs) for fs in gs if fs[0]["status"] == "recovered")
+        if rcvd:
+            out += ["", "已恢復的事件（先 down 後 up）：%d 筆，不需處理，可追查原因。" % rcvd]
+        hist = [fs for fs in gs if fs[0]["status"] == "issue" and OBFL.match(fs[0]["evidence"])]
+        if hist:
+            out += ["", "### OBFL 歷史紀錄", "",
+                    "以下是設備內建的歷史紀錄（`show logging onboard`），可能是很久以前的事件，不代表目前故障，請現場確認："]
+            out += ["- %s：%s（%d 筆）" % (_md(fs[0]["evidence"][:10]), _md(fs[0]["cause"]), len(fs)) for fs in hist]
+        b = r.get("baseline")
+        if b:
+            out += ["", "### 與基準比較", ""]
+            if b.get("missing"):
+                out.append("基準裡沒有這台設備，無法比較。")
+            else:
+                out += ["- 錯誤計數器：%d 個沒有增加，%d 個仍在增加或被 clear 後又出現，%d 個基準沒有、無法比較" % (
+                    b["counters_flat"], b["counters_up"], b["counters_uncompared"]),
+                        "- 已解決：%d 項" % len(b["resolved"])]
+                out += ["  - %s %s：%s" % (_md(f["source"]), _md(f["object"]), _md(f["cause"])) for f in b["resolved"]]
+                out.append("- 新出現：%d 項" % len(b["new"]))
+                out += ["  - %s %s：%s" % (_md(f["source"]), _md(f["object"]), _md(f["cause"])) for f in b["new"]]
+        if r["unparsed"]:
+            out += ["", "未判讀：%d 個指令的輸出沒有對應的判讀規則，上面的判定不涵蓋它們，需人工檢視。" % len(r["unparsed"])]
+    counters = any("counter" in f for r in devs for f in r["findings"])
+    out += ["", "## 說明", "",
+            "- 判定只涵蓋有判讀規則的輸出；「正常」不代表未判讀的部分也正常。",
+            "- 建議檢查指令都是唯讀的 `show` 指令，不會變更設定。"]
+    if counters and not any(r.get("baseline") for r in devs):
+        out.append("- 錯誤計數器（CRC、input errors 等）是開機或上次 clear 以來的累計值，非零不代表仍在發生；"
+                   "要確認是否仍在增加，請隔一段時間再收一次，用 `--baseline` 比較。")
     return "\n".join(out)
 
 
@@ -1642,18 +1844,24 @@ def main(argv=None):
     ap.add_argument("files", nargs="*")
     ap.add_argument("--json", action="store_true", help="every finding plus a groups summary")
     ap.add_argument("--since", type=duration, help="only syslog within this window of the newest timestamp: 90m, 24h, 7d")
+    ap.add_argument("--baseline", action="append", metavar="FILE",
+                    help="an earlier capture of the same devices (repeat for several files): error counters that "
+                         "did not grow since then are ok, and resolved / new issues are listed")
+    ap.add_argument("--report", action="store_true", help="a Markdown inspection report for the customer")
     a = ap.parse_args(argv)
+    read = lambda paths: [(os.path.splitext(os.path.basename(p))[0], open(p, encoding="utf-8", errors="replace").read())
+                          for p in paths]
     try:
-        if a.files:
-            inputs = [(os.path.splitext(os.path.basename(p))[0], open(p, encoding="utf-8", errors="replace").read())
-                      for p in a.files]
-        else:
-            inputs = [("", sys.stdin.buffer.read().decode("utf-8", "replace"))]
+        inputs = read(a.files) if a.files else [("", sys.stdin.buffer.read().decode("utf-8", "replace"))]
+        base = read(a.baseline) if a.baseline else None
     except OSError as e:
         print("cannot read input: %s" % e, file=sys.stderr)
         return 2  # keep exit 1 reserved for ISSUES FOUND
     result = analyze_all(inputs, a.since)
-    print(json.dumps(result, ensure_ascii=False, indent=2) if a.json else render(result))
+    if base:
+        result = compare(result, analyze_all(base))
+    print(json.dumps(result, ensure_ascii=False, indent=2) if a.json else
+          render_report(result) if a.report else render(result))
     return {"HEALTHY": 0, "ISSUES FOUND": 1}.get(result["verdict"], 2)
 
 
