@@ -78,7 +78,7 @@ Plugin 與這兩種方式不要同時用，以免同一個 skill 載入兩份。
 python3 .claude/skills/cisco-log-verify/scripts/verify.py --json show_logging.txt show_interfaces.txt
 ```
 
-不加 `--json` 時輸出文字報告：重複事件合併為一筆並標出次數，每層最多 30 組，完整清單請用 `--json`（另含 `groups` 摘要）。`--since 24h`（或 `90m`、`7d`）只看輸入中最新時間戳往前該時段的 syslog。不給檔案時讀 stdin。`--report` 輸出給客戶的 Markdown 巡檢報告（總覽表、各設備異常與建議的唯讀指令、OBFL 歷史紀錄與未判讀提示）。`--baseline before.txt` 和修復前的輸出比較：錯誤計數器沒有增加判 `[ OK ]`、增加判 `[FAIL]` 並列出增加量，基準裡已有的 syslog 判為舊事件，另列已解決與新出現的項目。多台設備（依提示字元或 `hostname` 設定行辨識出兩個以上 hostname）會分開判讀、每台一節，最後一行是整體 `VERDICT`；`--json` 改為 `devices` 清單。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
+不加 `--json` 時輸出文字報告：重複事件合併為一筆並標出次數，每層最多 30 組，完整清單請用 `--json`（另含 `groups` 摘要）。`--since 24h`（或 `90m`、`7d`）只看輸入中最新時間戳往前該時段的 syslog。不給檔案時讀 stdin。`--report` 輸出給客戶的 Markdown 巡檢報告（總覽表、各設備異常與建議的唯讀指令、OBFL 歷史紀錄與未判讀提示；同一問題出現在多個 AP、port 或 Port-channel 時合併為一列並列出位置，錯誤計數器每層一列）。`--baseline before.txt` 和修復前的輸出比較：錯誤計數器沒有增加判 `[ OK ]`、增加判 `[FAIL]` 並列出增加量，基準裡已有的 syslog 判為舊事件，另列已解決與新出現的項目。多台設備（依提示字元或 `hostname` 設定行辨識出兩個以上 hostname）會分開判讀、每台一節，最後一行是整體 `VERDICT`；`--json` 改為 `devices` 清單。Exit code：`0` HEALTHY、`1` ISSUES FOUND、`2` 無可辨識輸入。
 
 ```
 PLATFORM: IOS / IOS XE
