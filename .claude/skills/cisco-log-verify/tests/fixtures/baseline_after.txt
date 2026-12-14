@@ -1,0 +1,21 @@
+SW1#show version
+Cisco IOS XE Software, Version 17.15.06
+cisco C9300-24T (X86) processor with 1336440K/6147K bytes of memory.
+SW1#show interfaces
+GigabitEthernet1/0/1 is up, line protocol is up (connected)
+     120 input errors, 120 CRC, 0 frame, 0 overrun, 0 ignored
+     0 output errors, 0 collisions, 0 interface resets
+GigabitEthernet1/0/2 is up, line protocol is up (connected)
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+GigabitEthernet1/0/3 is up, line protocol is up (connected)
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+SW1#show logging
+Dec  7 10:00:00: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down
+Dec  7 10:00:01: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to up
+Dec  7 10:01:00: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down
+Dec  7 10:01:01: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to up
+Dec  7 10:02:00: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to down
+Dec  7 10:02:01: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/1, changed state to up
+SW2#show interfaces
+GigabitEthernet1/0/1 is up, line protocol is up (connected)
+     95 input errors, 95 CRC, 0 frame, 0 overrun, 0 ignored

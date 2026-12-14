@@ -906,6 +906,19 @@ with tempfile.TemporaryDirectory() as d:
     assert p.returncode == 0 and "與基準相同" in p.stdout, p                  # unchanged counter: HEALTHY
     p = subprocess.run([sys.executable, "-I", script, "--report", paths[0]], capture_output=True, text=True)
     assert p.returncode == 1 and p.stdout.startswith("# 網路設備巡檢報告"), p
+# fixtures/baseline_before.txt -> baseline_after.txt: SW1 fixed (CRC flat, old flapping lines, Gi1/0/3 back up),
+# SW2 still taking CRC errors.
+fx = lambda n: os.path.join(HERE, "fixtures", n)
+p = subprocess.run([sys.executable, "-I", script, "--json", fx("baseline_after.txt"), "--baseline", fx("baseline_before.txt")],
+                   capture_output=True, text=True)
+r = json.loads(p.stdout)
+assert p.returncode == 1 and [(d["device"], d["verdict"]) for d in r["devices"]] == \
+    [("SW1", "HEALTHY"), ("SW2", "ISSUES FOUND")], p.stdout[:500]
+assert [f["object"] for f in r["devices"][0]["baseline"]["resolved"]] == ["GigabitEthernet1/0/3"], r["devices"][0]["baseline"]
+assert any("基準 40 → 現在 95（+55）" in f["cause"] for f in r["devices"][1]["findings"])
+p = subprocess.run([sys.executable, "-I", script, "--report", fx("baseline_after.txt"), "--baseline", fx("baseline_before.txt")],
+                   capture_output=True, text=True)
+assert "| SW1 | C9300-24T | 17.15.06 | 正常（已判讀部分） | 0 | 0 |" in p.stdout and "### 與基準比較" in p.stdout, p.stdout
 p = subprocess.run([sys.executable, "-I", script, "/nonexistent/file.txt"], capture_output=True)
 assert p.returncode == 2 and b"Traceback" not in p.stderr, p
 
