@@ -883,6 +883,16 @@ assert "| SW2 | C9300-24T | 17.15.06 | 需處理 | 2 | 2 |" in md and "### 與�
 assert "累計值" not in md  # a baseline was given
 md = verify.render_report(verify.analyze_all([("a", caps("SW1", [10]) + "\n" + "Dec  7 10:00:00: %SYS-2-MALLOCFAIL: a|b")]))
 assert "累計值" in md and "未判讀：" not in md and verify._md("a|b") == "a\\|b", md
+# DHCP snooping (fixtures/dhcp_snooping.log): one line per mnemonic, each with its own cause, none in UNKNOWN.
+# Message text from real Catalyst 9000 logs, or Doc 217055 for the sev 4 lines; MACs synthetic.
+want = [("issue", "rogue DHCP"), ("issue", "option 82"), ("info", "chaddr"), ("info", "binding"),
+        ("issue", "err-disable"), ("issue", "err-disable"), ("issue", "database"), ("info", "severity 6")]
+got = load("dhcp_snooping.log")["findings"]
+assert len(got) == len(want), got
+for f, (status, word) in zip(got, want):
+    assert (f["layer"], f["status"]) == ("L2", status) and word in f["cause"], f
+# Fixes that loosen snooping are named with their risk, never as a bare command to run.
+assert all("先確認" in f["cause"] for f in got[:2]) and not any("ip dhcp snooping information option" in f["cause"] for f in got)
 
 # Non-UTF-8 stdin and a missing file must not crash or collide with exit 1.
 import subprocess  # noqa: E402
